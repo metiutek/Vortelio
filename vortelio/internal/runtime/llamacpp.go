@@ -215,7 +215,7 @@ type LlamaStatus struct {
 	// WrongBackend: the managed install is a CPU-only build on a machine with a
 	// GPU (e.g. installed while the GPU was not detected). Reinstalling fixes it.
 	WrongBackend bool   `json:"wrong_backend,omitempty"`
-	CheckError      string `json:"check_error,omitempty"`
+	CheckError   string `json:"check_error,omitempty"`
 }
 
 var (

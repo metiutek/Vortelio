@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -30,6 +31,9 @@ func TestParseFitArgsDense(t *testing.T) {
 
 func TestLlamaHasBackend(t *testing.T) {
 	dir := t.TempDir()
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS builds carry Metal; no separate GPU library to check")
+	}
 	if llamaHasBackend(dir, BackendCUDA) {
 		t.Fatal("empty dir has no CUDA backend")
 	}

@@ -212,6 +212,9 @@ type LlamaStatus struct {
 	LatestBuild     int    `json:"latest_build"`
 	UpdateAvailable bool   `json:"update_available"`
 	Managed         bool   `json:"managed"` // installed by Vortelio in ~/.vortelio/bin
+	// WrongBackend: the managed install is a CPU-only build on a machine with a
+	// GPU (e.g. installed while the GPU was not detected). Reinstalling fixes it.
+	WrongBackend bool   `json:"wrong_backend,omitempty"`
 	CheckError      string `json:"check_error,omitempty"`
 }
 
@@ -261,8 +264,51 @@ func CheckLlama() LlamaStatus {
 		st.CheckError = err.Error()
 	}
 	st.LatestBuild = n
-	st.UpdateAvailable = n > 0 && (!st.Installed || (st.Build > 0 && st.Build < n))
+	if st.Installed && st.Managed {
+		st.WrongBackend = !llamaHasBackend(filepath.Dir(st.Path), detectedHardware().Backend)
+	}
+	st.UpdateAvailable = n > 0 && (!st.Installed || (st.Build > 0 && st.Build < n) || st.WrongBackend)
 	return st
+}
+
+var (
+	hwDetectOnce sync.Once
+	hwDetected   *Hardware
+)
+
+// detectedHardware is DetectHardware, run once per process.
+func detectedHardware() *Hardware {
+	hwDetectOnce.Do(func() { hwDetected = DetectHardware() })
+	return hwDetected
+}
+
+// llamaHasBackend reports whether the llama.cpp in dir can drive the GPU
+// backend: a CUDA machine needs ggml-cuda, an AMD one (Vulkan build)
+// ggml-vulkan. Always true for CPU/Metal (Metal is built into the macOS build).
+func llamaHasBackend(dir string, backend HardwareBackend) bool {
+	var lib string
+	switch backend {
+	case BackendCUDA:
+		lib = "ggml-cuda"
+	case BackendROCm:
+		lib = "ggml-vulkan"
+	default:
+		return true
+	}
+	if runtime.GOOS == "darwin" {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return true // cannot tell: do not force a reinstall
+	}
+	for _, e := range entries {
+		n := strings.ToLower(e.Name())
+		if strings.HasPrefix(n, lib) || strings.HasPrefix(n, "lib"+lib) {
+			return true
+		}
+	}
+	return false
 }
 
 // InstallLlamaCpp downloads the newest llama.cpp for this machine into

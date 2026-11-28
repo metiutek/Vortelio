@@ -2,7 +2,9 @@ package runtime
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -48,7 +50,7 @@ func DetectHardware() *Hardware {
 			return hw
 		}
 	}
-	if nvidiaSMI, err := exec.LookPath("nvidia-smi"); err == nil {
+	if nvidiaSMI := findNvidiaSMI(); nvidiaSMI != "" {
 		out, err := exec.Command(nvidiaSMI, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits").Output()
 		if err == nil {
 			line := strings.TrimSpace(strings.Split(string(out), "\n")[0])
@@ -69,6 +71,34 @@ func DetectHardware() *Hardware {
 		return hw
 	}
 	return hw
+}
+
+// findNvidiaSMI locates nvidia-smi even when it is not on PATH (some Windows
+// installs launched from a shortcut or a service get a reduced PATH): without
+// it the GPU goes undetected, the CPU build of llama.cpp is installed and every
+// model runs on the CPU.
+func findNvidiaSMI() string {
+	if p, err := exec.LookPath("nvidia-smi"); err == nil {
+		return p
+	}
+	var cands []string
+	if runtime.GOOS == "windows" {
+		if root := os.Getenv("SystemRoot"); root != "" {
+			cands = append(cands, filepath.Join(root, "System32", "nvidia-smi.exe"))
+		}
+		cands = append(cands, `C:\Windows\System32\nvidia-smi.exe`)
+		if pf := os.Getenv("ProgramFiles"); pf != "" {
+			cands = append(cands, filepath.Join(pf, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"))
+		}
+	} else {
+		cands = append(cands, "/usr/bin/nvidia-smi", "/usr/local/bin/nvidia-smi", "/usr/lib/wsl/lib/nvidia-smi")
+	}
+	for _, c := range cands {
+		if st, err := os.Stat(c); err == nil && !st.IsDir() {
+			return c
+		}
+	}
+	return ""
 }
 
 type RunOptions struct {

@@ -2,6 +2,13 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org).
 
+## [0.4.8] — 2026-11-28
+### Fixed
+- **Models now use the GPU they have instead of silently falling back to the CPU**, so a faster PC actually runs them faster:
+  - MoE models (e.g. LFM2.5-8B-A1B, Qwen MoE): Vortelio kept only the layer count from `llama-fit-params` and dropped its `-ot …exps=CPU` override, so every expert was pushed onto the GPU, the load ran out of memory and was retried on the CPU. The full fitted placement is now passed to llama-server (experts in RAM, the rest on the GPU). Measured: LFM2.5-8B-A1B Q8 (9 GB) on a 4 GB GTX 1650 → 25 tok/s on the GPU.
+  - Large models (a 27B is ~17 GB) read from a slower disk took longer than the fixed 180 s load timeout; the GPU load was then killed and restarted CPU-only. The timeout now scales with the model size, and a timeout is reported instead of retried on the CPU.
+  - An NVIDIA GPU is detected even when `nvidia-smi` is not on PATH (System32 / NVSMI are checked), and a CPU-only llama.cpp install on a machine with a GPU is replaced by the CUDA (or Vulkan) build on the next update check.
+
 ## [0.4.7] — 2026-11-27
 ### Security
 - **Updates and downloads now use the repository's current address** (`github.com/metiutek/Vortelio`). The updater (install spec, latest-release check, version check) and the pip launcher (binary download for Linux/macOS) still pointed at the old account name `metiu1`, which only worked through GitHub's rename redirect: if that name were ever registered by someone else, updates would have come from their repository. All links in the docs, issue templates and website were moved too.

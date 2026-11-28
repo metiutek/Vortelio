@@ -276,8 +276,9 @@ func (r *LLMRunner) ensureServer() error {
 			// llama-fit-params does what --fit does inside the server, in the
 			// same time, but tells us the result: the layer count is then known
 			// (GPU/CPU split in the UI) without slow verbose server logging.
-			if n, ok := fitGPULayers(srv, r.model, ctxSize, r.hw.VRAM); ok {
-				args = append(args, "--n-gpu-layers", fmt.Sprintf("%d", n), "--fit", "off")
+			if fitted, n, ok := fitGPUArgs(srv, r.model, ctxSize, r.hw.VRAM); ok {
+				args = append(args, fitted...)
+				args = append(args, "--fit", "off")
 				r.gpuLayers = n
 				break
 			}
@@ -394,15 +395,12 @@ func (r *LLMRunner) ensureServer() error {
 		if reason := classifyLoadError(sb.String()); reason != "" {
 			return loadError{reason: reason, fatal: isFatalLoadError(sb.String())}
 		}
-		return fmt.Errorf("timeout: model did not become ready within %ds", deadlineSecs)
+		return loadTimeout{secs: deadlineSecs}
 	}
 
 	fmt.Println("⏳  Loading model…")
 	cpuFirst := forcedCPU || !gpu
-	deadline := 180 // partial GPU offload of a big model can take a while
-	if cpuFirst {
-		deadline = 600
-	}
+	deadline := loadDeadlineSecs(r.model, cpuFirst)
 	err := attempt(cpuFirst, deadline)
 	if err == nil {
 		if r.model.NumGPULayers < 0 && !cpuFirst {
@@ -423,9 +421,16 @@ func (r *LLMRunner) ensureServer() error {
 	if err == ErrLoadAborted {
 		return err
 	}
+	// A timeout is not a GPU problem (the disk is just slow): a CPU retry would
+	// read the same file again and then run many times slower, so report it.
+	var te loadTimeout
+	if errors.As(err, &te) {
+		return fmt.Errorf("the model did not finish loading within %d s (%s from disk). "+
+			"Try again — the second load is faster once the file is cached — or keep the models on a faster drive", te.secs, humanSize(r.model.SizeBytes))
+	}
 	if !cpuFirst && !forcedGL {
 		fmt.Printf("⚠️  GPU load failed (%v).\n    Retrying on CPU — slower, but it will work…\n", err)
-		if cpuErr := attempt(true, 600); cpuErr == nil {
+		if cpuErr := attempt(true, loadDeadlineSecs(r.model, true)); cpuErr == nil {
 			// Without --fit, remember that this model only loads on CPU here so
 			// future loads skip the slow GPU attempt.
 			if !caps.Fit {
@@ -443,6 +448,33 @@ func (r *LLMRunner) ensureServer() error {
 	}
 	return fmt.Errorf("this model could not be loaded. Two common causes: it is too large for this machine (%s) — try a smaller model; "+
 		"or it uses a newer architecture that the installed llama.cpp can't read yet — update llama.cpp (Downloads → Engines, or `vortelio setup`). [%v]", r.hw.String(), err)
+}
+
+// loadTimeout: llama-server was still loading when the deadline passed.
+type loadTimeout struct{ secs int }
+
+func (e loadTimeout) Error() string {
+	return fmt.Sprintf("timeout: model did not become ready within %ds", e.secs)
+}
+
+// loadDeadlineSecs gives llama-server time to read the whole model even from
+// a slow disk (~40 MB/s, a busy HDD) on top of a fixed allowance for warm-up.
+func loadDeadlineSecs(m *hub.Model, cpu bool) int {
+	base := 180
+	if cpu {
+		base = 600
+	}
+	if m != nil && m.SizeBytes > 0 {
+		base += int(m.SizeBytes / (40 << 20))
+	}
+	return base
+}
+
+func humanSize(b int64) string {
+	if b <= 0 {
+		return "?"
+	}
+	return fmt.Sprintf("%.1f GB", float64(b)/1e9)
 }
 
 var (
@@ -500,17 +532,19 @@ func needsPooling(path string) bool {
 	return !ok || v <= 0
 }
 
-var fitNGLRe = regexp.MustCompile(`(?m)-ngl (-?\d+)`)
-
-// fitGPULayers runs llama-fit-params (shipped with llama.cpp) to find how many
-// layers fit in the free VRAM, keeping fitTargetMiB free.
-func fitGPULayers(srv string, model *hub.Model, ctxSize int, vram int64) (int, bool) {
+// fitGPUArgs runs llama-fit-params (shipped with llama.cpp) to place the model
+// in the memory free right now, keeping fitTargetMiB free on the GPU. It
+// returns every placement argument it prints, not only -ngl: for MoE models it
+// also prints -ot "…exps=CPU" (expert weights kept in RAM, everything else on
+// the GPU). Dropping that override pushed every expert onto the card, which ran
+// out of memory and fell back to CPU-only — the same slow speed on any GPU.
+func fitGPUArgs(srv string, model *hub.Model, ctxSize int, vram int64) ([]string, int, bool) {
 	tool := filepath.Join(filepath.Dir(srv), "llama-fit-params")
 	if runtime.GOOS == "windows" {
 		tool += ".exe"
 	}
 	if _, err := os.Stat(tool); err != nil {
-		return 0, false
+		return nil, 0, false
 	}
 	// The tool has no --mmproj: keep the projector's room (weights + ~25%
 	// for its compute buffer) free on top of the usual margin.
@@ -529,18 +563,79 @@ func fitGPULayers(srv string, model *hub.Model, ctxSize int, vram int64) (int, b
 	HideWindow(cmd)
 	out, err := cmd.Output()
 	if err != nil {
-		return 0, false
+		return nil, 0, false
 	}
-	m := fitNGLRe.FindSubmatch(out)
-	if m == nil {
-		return 0, false
+	return parseFitArgs(string(out))
+}
+
+// parseFitArgs reads the argument line llama-fit-params prints on stdout
+// (`-c 8192 -ngl 25 -ot "blk\.7\.ffn_…=CPU"`). The context size is left out:
+// Vortelio passes its own, the value the fit was computed for. ok is false
+// when there is no -ngl.
+func parseFitArgs(out string) ([]string, int, bool) {
+	var line string
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "-") && strings.Contains(" "+l+" ", " -ngl ") {
+			line = l
+		}
 	}
-	var n int
-	fmt.Sscanf(string(m[1]), "%d", &n)
-	if n < 0 {
-		n = 999 // "-ngl -1": every layer fits
+	if line == "" {
+		return nil, 0, false
 	}
-	return n, true
+	toks := splitArgs(line)
+	var res []string
+	ngl, found := 0, false
+	for i := 0; i < len(toks); i++ {
+		t := toks[i]
+		switch t {
+		case "-c", "--ctx-size":
+			i++ // skip the value too
+			continue
+		case "-ngl", "--n-gpu-layers", "--gpu-layers":
+			if i+1 < len(toks) {
+				if _, err := fmt.Sscanf(toks[i+1], "%d", &ngl); err == nil {
+					found = true
+				}
+			}
+		}
+		res = append(res, t)
+	}
+	if !found {
+		return nil, 0, false
+	}
+	if ngl < 0 {
+		ngl = 999 // "-ngl -1": every layer fits
+	}
+	return res, ngl, true
+}
+
+// splitArgs splits a command line on blanks, honouring double quotes. Inside
+// quotes everything is literal (llama.cpp prints regexes such as blk\.7\.).
+func splitArgs(s string) []string {
+	var out []string
+	var cur strings.Builder
+	inQ, have := false, false
+	for _, c := range s {
+		switch {
+		case c == '"':
+			inQ = !inQ
+			have = true
+		case (c == ' ' || c == '\t') && !inQ:
+			if have {
+				out = append(out, cur.String())
+				cur.Reset()
+				have = false
+			}
+		default:
+			cur.WriteRune(c)
+			have = true
+		}
+	}
+	if have {
+		out = append(out, cur.String())
+	}
+	return out
 }
 
 // fitTargetMiB is the free VRAM --fit leaves: ~8% of the card, 256–1024 MiB.

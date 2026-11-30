@@ -2,6 +2,12 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org).
 
+## [0.4.9] — 2026-11-30
+### Added
+- **Task list for mixed workloads**: a button in the chat top bar shows what is running right now — chat, Whisper transcription, speech, images, video — with the model, its state and how long it has been going. When a job holds the GPU (e.g. Whisper transcribing a long file), a chat that needs it shows **"Waiting for GPU memory — Transcribing · Whisper …"** in the list and under the reply, instead of a silent "Loading the model…". New endpoint `GET /api/activity`.
+### Fixed
+- **Starting a chat no longer kills a transcription in progress.** Freeing the GPU for the chat stopped the audio engine even while it was busy, so a long Whisper transcription was cut off. The chat (and image/video jobs) now wait for audio, image and video jobs on the GPU to finish, then take it; picking another model cancels the wait. An idle persistent Whisper worker now gives its GPU memory back too.
+
 ## [0.4.8] — 2026-11-28
 ### Fixed
 - **Models now use the GPU they have instead of silently falling back to the CPU**, so a faster PC actually runs them faster:

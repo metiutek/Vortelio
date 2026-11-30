@@ -72,7 +72,7 @@ func handleOpenAIAudioTranscriptions(w http.ResponseWriter, r *http.Request) {
 	// the one-shot runner if the worker can't start.
 	var text string
 	if strings.Contains(strings.ToLower(model.Name), "whisper") {
-		text, err = runtime.TranscribeViaWorker(model.Tag, tmpPath)
+		text, err = runtime.TranscribeViaWorker(model.Tag, tmpPath, hw)
 		if err != nil {
 			text, err = runtime.NewAudioRunner(model, hw).TranscribeText(tmpPath)
 		}

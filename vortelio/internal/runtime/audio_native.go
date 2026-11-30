@@ -119,21 +119,23 @@ func acquireAudio(ctx context.Context, m *hub.Model, hw *Hardware) (*audioProc, 
 	if m.Engine != "audiocpp" && m.Engine != "whisper" {
 		return nil, nil, fmt.Errorf("%s is not a native audio model", m.Name)
 	}
-	AcquireGPU("audio")
+	task := UseGPU("audio", audioTaskKind(m), ModelLabel(m), hw)
 	audioMu.Lock()
 	defer audioMu.Unlock()
 	if audioCur != nil && audioCur.alive() && audioCur.key == m.LocalPath {
 		audioCur.busy++
 		audioCur.used = time.Now()
 		p := audioCur
-		return p, releaseAudio(p), nil
+		return p, releaseAudio(p, task), nil
 	}
 	if audioCur != nil {
 		audioCur.stop()
 		audioCur = nil
 	}
+	task.Set(TaskLoading, "")
 	bin, err := EnsureEngine(ctx, m.Engine, hw)
 	if err != nil {
+		task.End()
 		return nil, nil, fmt.Errorf("audio engine: %w", err)
 	}
 	accel := "cpu"
@@ -146,21 +148,35 @@ func acquireAudio(ctx context.Context, m *hub.Model, hw *Hardware) (*audioProc, 
 		p, err = startAudioServer(ctx, bin, m, "cpu")
 	}
 	if err != nil {
+		task.End()
 		return nil, nil, err
 	}
+	task.Set(TaskRunning, "")
 	p.busy = 1
 	p.used = time.Now()
 	audioCur = p
-	return p, releaseAudio(p), nil
+	return p, releaseAudio(p, task), nil
 }
 
-func releaseAudio(p *audioProc) func() {
+func releaseAudio(p *audioProc, task *Task) func() {
 	return func() {
 		audioMu.Lock()
 		p.busy--
 		p.used = time.Now()
 		audioMu.Unlock()
+		task.End()
 	}
+}
+
+// audioTaskKind names an audio job in the task list.
+func audioTaskKind(m *hub.Model) string {
+	switch audioServerTask(m) {
+	case "asr":
+		return "transcribe"
+	case "tts":
+		return "speech"
+	}
+	return "audio"
 }
 
 func isOOM(err error) bool {

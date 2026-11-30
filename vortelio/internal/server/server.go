@@ -170,6 +170,7 @@ func NewMux() *http.ServeMux {
 	mux.HandleFunc("/api/models/", ca(handleModelByName))
 	mux.HandleFunc("/api/models/remove", ca(handleModelRemove))
 	mux.HandleFunc("/api/models/loaded", ca(handleModelsLoaded))
+	mux.HandleFunc("/api/activity", ca(handleActivity))
 	mux.HandleFunc("/api/models/load", ca(handleModelLoad))
 	mux.HandleFunc("/api/models/eject", ca(handleModelEject))
 	mux.HandleFunc("/api/models/rename", ca(handleModelRename))

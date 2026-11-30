@@ -75,7 +75,9 @@ for line in sys.stdin:
 // TranscribeViaWorker transcribes audioPath using a persistent Whisper worker for
 // the given model tag (e.g. "base"). Falls back to an error if Python/worker is
 // unavailable; the caller can then use the one-shot path.
-func TranscribeViaWorker(modelTag, audioPath string) (string, error) {
+func TranscribeViaWorker(modelTag, audioPath string, hw *Hardware) (string, error) {
+	whisperWorkerInit()
+	defer UseGPU("audio", "transcribe", "audio/whisper:"+modelTag, hw).End()
 	wWorkerMu.Lock()
 	if wWorker == nil || wWorker.tag != modelTag {
 		if wWorker != nil {
@@ -114,6 +116,24 @@ func TranscribeViaWorker(modelTag, audioPath string) (string, error) {
 		return "", fmt.Errorf("%s", res.Error)
 	}
 	return res.Text, nil
+}
+
+var whisperEvictOnce sync.Once
+
+// whisperWorkerInit lets the chat (or another engine) take the GPU back from
+// an idle worker; a worker in the middle of a file is never stopped.
+func whisperWorkerInit() {
+	whisperEvictOnce.Do(func() {
+		RegisterGPUEvictor("audio", func() {
+			wWorkerMu.Lock()
+			w := wWorker
+			wWorkerMu.Unlock()
+			if w != nil && w.mu.TryLock() {
+				w.mu.Unlock()
+				dropWorker(w)
+			}
+		})
+	})
 }
 
 func dropWorker(w *whisperWorker) {

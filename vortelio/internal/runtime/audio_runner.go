@@ -152,7 +152,7 @@ func (r *AudioRunner) Run(opts *RunOptions) error {
 	if r.model.Engine != "" {
 		return r.runNative(opts)
 	}
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", r.taskKind(), ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		return fmt.Errorf("Python 3 not found — needed for audio models\n  Install Python 3.10+ from https://python.org/downloads")
@@ -172,7 +172,7 @@ func (r *AudioRunner) RunCapture(opts *RunOptions) error {
 	if r.model.Engine != "" {
 		return r.runNative(opts)
 	}
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", r.taskKind(), ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		return fmt.Errorf("python3 not found — install Python 3.10+")
@@ -201,7 +201,7 @@ func (r *AudioRunner) RunWithProgress(opts *RunOptions, progress chan<- Progress
 		}
 		return err
 	}
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", r.taskKind(), ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		if progress != nil {
@@ -416,7 +416,7 @@ func (r *AudioRunner) TranscribeText(inputFile string) (string, error) {
 	if r.model.Engine != "" {
 		return r.transcribeNative(inputFile)
 	}
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", "transcribe", ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		return "", fmt.Errorf("python3 not found")
@@ -464,7 +464,7 @@ func (r *AudioRunner) TranscribeText(inputFile string) (string, error) {
 
 // TranslateText runs Whisper translate task on inputFile and returns English text.
 func (r *AudioRunner) TranslateText(inputFile string) (string, error) {
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", "transcribe", ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		return "", fmt.Errorf("python3 not found")
@@ -515,7 +515,7 @@ func (r *AudioRunner) SynthesizeToBytes(text string) ([]byte, error) {
 	if r.model.Engine != "" {
 		return NativeSpeak(context.Background(), r.model, r.hw, SpeechRequest{Text: text})
 	}
-	AcquireGPU("audio") // free VRAM held by a chat model
+	defer UseGPU("audio", "speech", ModelLabel(r.model), r.hw).End() // free VRAM held by a chat model; wait for other engines
 	pythonBin := FindPython()
 	if pythonBin == "" {
 		return nil, fmt.Errorf("python3 not found")
@@ -727,4 +727,12 @@ func (r *AudioRunner) runNative(opts *RunOptions) error {
 	}
 	fmt.Println("✅  Saved:", out)
 	return nil
+}
+
+// taskKind names this runner's job in the task list.
+func (r *AudioRunner) taskKind() string {
+	if r.engine() == "whisper" {
+		return "transcribe"
+	}
+	return "speech"
 }

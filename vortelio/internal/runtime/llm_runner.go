@@ -1621,6 +1621,8 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 	}
 	r.active.Add(1)
 	defer r.active.Add(-1)
+	task := StartTask("chat", ModelLabel(r.model))
+	defer task.End()
 
 	modelExt := strings.ToLower(filepath.Ext(r.model.LocalPath))
 	modelFmt := strings.ToLower(r.model.Format)

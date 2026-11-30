@@ -200,8 +200,15 @@ func acquireImage(ctx context.Context, m *hub.Model, hw *Hardware, forceCPU bool
 	}
 	cpu := forceCPU || (hw != nil && hw.Backend != BackendCUDA && hw.Backend != BackendMetal && hw.Backend != BackendROCm)
 	key := fmt.Sprintf("%s|%v|%v", m.LocalPath, m.Components, cpu)
-	if !cpu {
-		AcquireGPU("image")
+	kind := "image"
+	if fam.Kind == "video" {
+		kind = "video"
+	}
+	var task *Task
+	if cpu {
+		task = StartTask(kind, ModelLabel(m))
+	} else {
+		task = UseGPU("image", kind, ModelLabel(m), hw)
 	}
 	imageMu.Lock()
 	defer imageMu.Unlock()
@@ -209,14 +216,16 @@ func acquireImage(ctx context.Context, m *hub.Model, hw *Hardware, forceCPU bool
 		imageCur.busy++
 		imageCur.used = time.Now()
 		p := imageCur
-		return p, releaseImage(p), nil
+		return p, releaseImage(p, task), nil
 	}
 	if imageCur != nil {
 		imageCur.stop()
 		imageCur = nil
 	}
+	task.Set(TaskLoading, "")
 	bin, err := EnsureEngine(ctx, "sdcpp", hw)
 	if err != nil {
+		task.End()
 		return nil, nil, fmt.Errorf("image engine: %w", err)
 	}
 	status("Loading the model…")
@@ -226,21 +235,24 @@ func acquireImage(ctx context.Context, m *hub.Model, hw *Hardware, forceCPU bool
 		p, err = startImageServer(ctx, bin, m, fam, true)
 	}
 	if err != nil {
+		task.End()
 		return nil, nil, err
 	}
+	task.Set(TaskRunning, "")
 	p.key = key
 	p.busy = 1
 	p.used = time.Now()
 	imageCur = p
-	return p, releaseImage(p), nil
+	return p, releaseImage(p, task), nil
 }
 
-func releaseImage(p *imageProc) func() {
+func releaseImage(p *imageProc, task *Task) func() {
 	return func() {
 		imageMu.Lock()
 		p.busy--
 		p.used = time.Now()
 		imageMu.Unlock()
+		task.End()
 	}
 }
 

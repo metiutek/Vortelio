@@ -172,16 +172,30 @@ func (m *ModelManager) touchLocked(e *managedEntry, keepAlive time.Duration) {
 
 // load frees room for one more model and starts it.
 func (m *ModelManager) load(model *hub.Model, hw *Hardware, ctxSize int, embed bool, call *loadCall) (*LLMRunner, error) {
-	// Image/video/audio engines release the GPU first, then older models.
-	AcquireGPU("chat")
-	m.makeRoom(maxLoaded() - 1)
-
 	runner := NewLLMRunnerForServer(model, hw)
 	runner.embedding = embed
 	runner.abort = make(chan struct{})
 	m.mu.Lock()
 	call.loading = runner
 	m.mu.Unlock()
+
+	kind := "chat"
+	if embed {
+		kind = "embed"
+	}
+	task := StartTask(kind, ModelLabel(model))
+	task.Set(TaskLoading, "")
+	defer task.End()
+	// Image/video/audio engines release the GPU first — a job still running
+	// there (a long transcription) is waited for, not cut off — then older models.
+	if hasGPU(hw) {
+		if !claimGPU("chat", task, false, runner.abort) {
+			return nil, ErrLoadAborted
+		}
+	} else {
+		AcquireGPU("chat")
+	}
+	m.makeRoom(maxLoaded() - 1)
 	if ctxSize > 0 {
 		runner.SetContextSize(ctxSize)
 	}
@@ -232,7 +246,14 @@ func (m *ModelManager) revive(r *LLMRunner) error {
 	if r.embedding {
 		key += "#embed"
 	}
-	AcquireGPU("chat")
+	task := StartTask("chat", ModelLabel(r.model))
+	task.Set(TaskLoading, "")
+	defer task.End()
+	if hasGPU(r.hw) {
+		claimGPU("chat", task, false, nil)
+	} else {
+		AcquireGPU("chat")
+	}
 	m.mu.Lock()
 	if e, ok := m.entries[key]; ok && e.runner != r {
 		e.runner.stopServer()

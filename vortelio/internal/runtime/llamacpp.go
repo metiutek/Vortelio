@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -65,11 +66,30 @@ func LlamaServerBin() string {
 
 var llamaBuildRe = regexp.MustCompile(`build[: ]+(\d+)`)
 
+// Status polling must not spawn a new llama-server process on every request.
+var buildCache struct {
+	sync.Mutex
+	path    string
+	info    os.FileInfo
+	checked time.Time
+	build   int
+}
+
 // LlamaInstalledBuild reports the build number of an installed llama-server
 // (e.g. 11012), or 0 when it cannot be determined.
 func LlamaInstalledBuild(bin string) int {
 	if bin == "" {
 		return 0
+	}
+	buildCache.Lock()
+	defer buildCache.Unlock()
+	info, err := os.Stat(bin)
+	if err != nil {
+		return 0
+	}
+	if buildCache.path == bin && time.Since(buildCache.checked) < time.Minute &&
+		info.Size() == buildCache.info.Size() && info.ModTime().Equal(buildCache.info.ModTime()) && os.SameFile(info, buildCache.info) {
+		return buildCache.build
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -79,15 +99,18 @@ func LlamaInstalledBuild(bin string) int {
 	out, _ := cmd.CombinedOutput()
 	if m := llamaBuildRe.FindSubmatch(out); m != nil {
 		n, _ := strconv.Atoi(string(m[1]))
+		buildCache.path, buildCache.info = bin, info
+		buildCache.build, buildCache.checked = n, time.Now()
 		return n
 	}
 	return 0
 }
 
 type llamaAsset struct {
-	Name string `json:"name"`
-	URL  string `json:"browser_download_url"`
-	Size int64  `json:"size"`
+	Name   string `json:"name"`
+	URL    string `json:"browser_download_url"`
+	Digest string `json:"digest"`
+	Size   int64  `json:"size"`
 }
 
 type llamaRelease struct {
@@ -100,7 +123,7 @@ var llamaTagRe = regexp.MustCompile(`^b(\d+)$`)
 // latestLlamaRelease returns the newest nightly that carries build assets. The
 // "latest" endpoint can point at a version tag with no binaries, so the list is
 // scanned instead.
-func latestLlamaRelease() (*llamaRelease, int, error) {
+func latestLlamaRelease(backend HardwareBackend) (*llamaRelease, int, error) {
 	req, err := http.NewRequest("GET", llamaReleasesAPI, nil)
 	if err != nil {
 		return nil, 0, err
@@ -119,15 +142,30 @@ func latestLlamaRelease() (*llamaRelease, int, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&rels); err != nil {
 		return nil, 0, err
 	}
+	return newestCompatible(rels, runtime.GOOS, runtime.GOARCH, backend)
+}
+
+func newestCompatible(rels []llamaRelease, goos, arch string, backend HardwareBackend) (*llamaRelease, int, error) {
+	var best *llamaRelease
+	var build int
 	for i := range rels {
 		m := llamaTagRe.FindStringSubmatch(rels[i].TagName)
 		if m == nil || len(rels[i].Assets) == 0 {
 			continue
 		}
 		n, _ := strconv.Atoi(m[1])
-		return &rels[i], n, nil
+		if n <= build {
+			continue
+		}
+		bin, _ := pickLlamaAssets(&rels[i], goos, arch, backend)
+		if bin != nil && strings.HasPrefix(bin.Name, "llama-"+rels[i].TagName+"-") {
+			best, build = &rels[i], n
+		}
 	}
-	return nil, 0, errors.New("no llama.cpp build with binaries found")
+	if best != nil {
+		return best, build, nil
+	}
+	return nil, 0, fmt.Errorf("no compatible llama.cpp binaries for %s/%s", goos, arch)
 }
 
 // llamaAssetPatterns lists, best first, the asset names that suit this machine.
@@ -237,7 +275,7 @@ func cachedLatestBuild() (int, error) {
 	if !llamaLatestAt.IsZero() && time.Since(llamaLatestAt) < ttl {
 		return llamaLatestN, llamaLatestErr
 	}
-	_, n, err := latestLlamaRelease()
+	_, n, err := latestLlamaRelease(detectedHardware().Backend)
 	llamaLatestAt, llamaLatestN, llamaLatestErr = time.Now(), n, err
 	return n, err
 }
@@ -326,7 +364,7 @@ func InstallLlamaCpp(hw *Hardware, progress func(msg string, pct float64)) (int,
 		return 0, errors.New("cannot determine the home directory")
 	}
 	progress("Looking for the latest llama.cpp…", 0)
-	rel, build, err := latestLlamaRelease()
+	rel, build, err := latestLlamaRelease(hw.Backend)
 	if err != nil {
 		return 0, fmt.Errorf("cannot query llama.cpp releases: %w", err)
 	}
@@ -373,6 +411,9 @@ func InstallLlamaCpp(hw *Hardware, progress func(msg string, pct float64)) (int,
 	if err := moveInto(stage, dir); err != nil {
 		return 0, err
 	}
+	buildCache.Lock()
+	buildCache.path = ""
+	buildCache.Unlock()
 	llamaLatestMu.Lock()
 	llamaLatestAt, llamaLatestN, llamaLatestErr = time.Now(), build, nil
 	llamaLatestMu.Unlock()
@@ -420,6 +461,7 @@ func fetchAndExtract(a *llamaAsset, dest string, progress func(float64)) error {
 	if total <= 0 {
 		total = a.Size
 	}
+	hash := sha256.New()
 	var done int64
 	buf := make([]byte, 256*1024)
 	last := time.Time{}
@@ -430,7 +472,12 @@ func fetchAndExtract(a *llamaAsset, dest string, progress func(float64)) error {
 				tmp.Close()
 				return werr
 			}
+			hash.Write(buf[:n])
 			done += int64(n)
+			if a.Size > 0 && done > a.Size {
+				tmp.Close()
+				return fmt.Errorf("%s exceeds expected size", a.Name)
+			}
 			if total > 0 && time.Since(last) > 250*time.Millisecond {
 				last = time.Now()
 				progress(float64(done) / float64(total))
@@ -444,7 +491,15 @@ func fetchAndExtract(a *llamaAsset, dest string, progress func(float64)) error {
 			return fmt.Errorf("download interrupted: %w", rerr)
 		}
 	}
-	tmp.Close()
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if a.Size > 0 && done != a.Size {
+		return fmt.Errorf("incomplete download: %s", a.Name)
+	}
+	if !strings.EqualFold(a.Digest, fmt.Sprintf("sha256:%x", hash.Sum(nil))) {
+		return fmt.Errorf("missing or invalid SHA-256 for %s", a.Name)
+	}
 	progress(1)
 
 	if strings.HasSuffix(a.Name, ".zip") {

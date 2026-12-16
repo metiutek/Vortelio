@@ -64,15 +64,9 @@ func LaunchServiceDetachedWithArgs(extraArgs []string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	dir := filepath.Dir(self)
-	candidates := []string{filepath.Join(dir, "vortelio-server.exe"), self}
+	// Use the same binary that validated the flags. A stale installer
+	// copy may not enforce the LAN policy.
 	serverExe := self
-	for _, c := range candidates {
-		if _, err := os.Stat(c); err == nil {
-			serverExe = c
-			break
-		}
-	}
 	cmdArgs := append([]string{"serve", "--no-browser"}, extraArgs...)
 	cmd := exec.Command(serverExe, cmdArgs...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{

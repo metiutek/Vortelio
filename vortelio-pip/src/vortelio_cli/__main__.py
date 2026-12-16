@@ -1,6 +1,8 @@
 """Launcher: locate bundled vortelio binary, exec with passed args."""
 from __future__ import annotations
 
+import hashlib
+import tempfile
 import os
 import platform
 import shutil
@@ -10,7 +12,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-VERSION = "0.4.9"
+VERSION = "0.4.10"
 RELEASE_BASE = os.environ.get(
     "VORTELIO_RELEASE_BASE",
     f"https://github.com/metiutek/Vortelio/releases/download/v{VERSION}",
@@ -38,13 +40,26 @@ def _cache_dir() -> Path:
 
 
 def _download(url: str, dest: Path) -> None:
-    tmp = dest.with_suffix(dest.suffix + ".part")
     print(f"vortelio: downloading {url}", file=sys.stderr)
-    with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f)
-    tmp.replace(dest)
-    if os.name != "nt":
-        dest.chmod(dest.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    manifest = url.rsplit("/", 1)[0] + "/SHA256SUMS.txt"
+    with urllib.request.urlopen(manifest, timeout=30) as response:
+        entries = response.read(65536).decode("ascii").splitlines()
+    expected = next((fields[0] for fields in map(str.split, entries)
+                     if len(fields) == 2 and fields[1] == dest.name), None)
+    if not expected:
+        raise ValueError(f"No SHA-256 for {dest.name}")
+    digest = hashlib.sha256()
+    with tempfile.TemporaryDirectory(dir=dest.parent) as stage:
+        tmp = Path(stage) / dest.name
+        with urllib.request.urlopen(url, timeout=60) as response, tmp.open("wb") as out:
+            while chunk := response.read(256 * 1024):
+                digest.update(chunk)
+                out.write(chunk)
+        if digest.hexdigest() != expected.lower():
+            raise ValueError(f"SHA-256 mismatch for {dest.name}")
+        if os.name != "nt":
+            tmp.chmod(0o755)
+        tmp.replace(dest)
 
 
 def _resolve_binary() -> Path:
@@ -61,16 +76,12 @@ def _resolve_binary() -> Path:
         if bundled.exists():
             try:
                 cached.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(bundled, cached)
-                if os.name == "nt":
-                    # Strip the "Mark of the Web" so Windows SmartScreen doesn't
-                    # block the copied binary as "downloaded from the internet".
-                    try:
-                        os.remove(str(cached) + ":Zone.Identifier")
-                    except OSError:
-                        pass
-                else:
-                    cached.chmod(cached.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+                with tempfile.TemporaryDirectory(dir=cached.parent) as stage:
+                    tmp = Path(stage) / name
+                    shutil.copy2(bundled, tmp)
+                    if os.name != "nt":
+                        tmp.chmod(tmp.stat().st_mode | stat.S_IXUSR)
+                    tmp.replace(cached)
             except Exception:
                 return bundled  # fall back to in-package binary
         else:
@@ -93,7 +104,10 @@ def _prune_old_cache() -> None:
     try:
         base = _cache_dir().parent  # ~/.cache/vortelio
         for child in base.iterdir():
-            if child.is_dir() and child.name != VERSION:
+            parts = child.name.split(".")
+            if (len(parts) == 3 and all(p.isdecimal() for p in parts)
+                    and tuple(map(int, parts)) < tuple(map(int, VERSION.split(".")))
+                    and child.is_dir() and not child.is_symlink()):
                 shutil.rmtree(child, ignore_errors=True)
     except Exception:
         pass
@@ -111,11 +125,8 @@ def _explain_policy_block(binary: Path) -> None:
         "\n"
         "⚠ Windows ha bloccato l'avvio di Vortelio (Smart App Control / criterio di\n"
         "controllo applicazioni). Il binario non è ancora firmato digitalmente.\n\n"
-        "Per consentirlo (una volta sola):\n"
-        "  Impostazioni → Privacy e sicurezza → Sicurezza di Windows →\n"
-        "  Controllo app e browser → Smart App Control → impostalo su 'Disattivato'.\n"
-        "  (Su PC aziendali può essere una policy AppLocker/WDAC: chiedi all'IT\n"
-        "   di consentire questo eseguibile.)\n\n"
+        "Verifica la provenienza del file e usa una versione firmata.\n"
+        "Su un PC aziendale contatta il supporto IT.\n\n"
         f"Eseguibile bloccato:\n  {binary}\n\n"
         "In alternativa, scarica e avvia l'exe dalle Release:\n"
         "  https://github.com/metiutek/Vortelio/releases/latest\n"

@@ -155,6 +155,9 @@ func handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	serveLocalChat(w, r, req, model)
+}
+func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatRequest, model *hub.Model) {
 	hw := getHardware()
 	runner, err := runtime.GlobalModelManager.GetOrLoad(model, hw, 0)
 	if err != nil {
@@ -220,6 +223,7 @@ func handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sopts := runtime.StreamOpts{
+		Ctx:         r.Context(),
 		Messages:    messages,
 		Options:     opts,
 		Format:      formatStr,
@@ -421,6 +425,7 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sopts := runtime.StreamOpts{
+		Ctx:      r.Context(),
 		Messages: messages,
 		Options:  opts,
 	}

@@ -44,6 +44,7 @@ nav {
 .nav-links { display: flex; gap: 28px; }
 .nav-links a { font-size: 14px; color: var(--text2); text-decoration: none; transition: color .15s; }
 .nav-links a:hover { color: var(--text); }
+#nav-account { display: block; max-width: 35vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-cta { display: flex; gap: 8px; align-items: center; }
 
 /* ── Buttons ── */
@@ -108,7 +109,7 @@ button.btn { font-family: inherit; }
 .install-cmd.active { display: flex; }
 .install-cmd code {
   font-family: 'Menlo', 'Consolas', monospace; font-size: 13px; color: var(--text);
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .copy-btn {
   flex-shrink: 0; font-size: 12px; font-weight: 500; color: var(--text3);
@@ -127,7 +128,10 @@ button.btn { font-family: inherit; }
   color: var(--text3); margin-bottom: 40px; text-align: center;
 }
 .what-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  /* Fixed 2 columns: the per-cell border rules below (nth-child(2n),
+     nth-last-child(-n+2)) assume a 2-wide grid. auto-fit could yield 3
+     columns on wide viewports and break the internal border lines. */
+  display: grid; grid-template-columns: repeat(2, 1fr);
   border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
 }
 .what-item {
@@ -180,6 +184,7 @@ footer a:hover { color: var(--text2); }
 #toast {
   position: fixed; bottom: 24px; right: 24px; z-index: 9999;
   background: var(--text); border-radius: var(--radius-sm);
+  border: 1px solid transparent; /* JS swaps borderColor red on error */
   padding: 12px 20px; font-size: 13px; color: var(--bg);
   opacity: 0; transition: opacity .2s, transform .2s;
   transform: translateY(6px); pointer-events: none;
@@ -190,6 +195,11 @@ footer a:hover { color: var(--text2); }
 @media (max-width: 768px) {
   nav { padding: 0 20px; }
   .nav-links { display: none; }
+  .footer-links { flex-wrap: wrap; justify-content: center; }
+  .install-tab, .copy-btn { min-height: 36px; }
+  .copy-btn { color: var(--text2); }
+  .install-cmd { flex-wrap: wrap; gap: 4px; }
+  .copy-btn { margin-left: auto; }
   .hero-wrap { padding: 100px 20px 64px; }
   .install-block { padding: 24px 18px; }
   .what-section { padding: 56px 20px; }

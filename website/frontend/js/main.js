@@ -1,23 +1,30 @@
-// ── Firebase config — sostituisci con i tuoi valori ──────────
+// Public web client settings shared with the desktop UI.
 const firebaseConfig = {
-  apiKey:            "YOUR_API_KEY",
-  authDomain:        "vortelio-3e7a8.firebaseapp.com",
-  projectId:         "vortelio-3e7a8",
-  storageBucket:     "vortelio-3e7a8.appspot.com",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId:             "YOUR_APP_ID",
+    apiKey:            "AIzaSyAdcdsA3V3CevO70yV1wj67TFNil9XDdQI",
+    authDomain:        "vortelio-3e7a8.firebaseapp.com",
+    projectId:         "vortelio-3e7a8",
+    storageBucket:     "vortelio-3e7a8.firebasestorage.app",
+    messagingSenderId: "359636664531",
+    appId:             "1:359636664531:web:17ec1ebaaadcb0806d1426",
 };
 
-// ── Firebase init ─────────────────────────────────────────────
 let _fbUser = null;
 
 function initFirebase() {
-  if (typeof firebase === 'undefined') return;
+  if (typeof firebase === 'undefined' || typeof firebase.auth !== 'function') {
+    const err = document.getElementById('err');
+    if (err) {
+      err.textContent = 'Sign-in unavailable. Check your connection and reload.';
+      document.querySelectorAll('.google-btn, #submit-btn, #forgot-link').forEach(el => el.disabled = true);
+    }
+    return;
+  }
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   firebase.auth().onAuthStateChanged(user => {
     _fbUser = user;
     updateAuthUI();
-    if (user) checkPendingPlan();
+    if (user && document.getElementById('submit-btn')) redirect();
+    else if (user) checkPendingPlan();
   });
 }
 
@@ -36,6 +43,7 @@ function updateAuthUI() {
 
 // ── Stripe checkout ───────────────────────────────────────────
 async function upgrade(plan) {
+  if (!['pro', 'business', 'enterprise'].includes(plan)) return;
   if (!_fbUser) {
     sessionStorage.setItem('pendingPlan', plan);
     sessionStorage.setItem('loginRedirect', location.href);
@@ -54,8 +62,6 @@ async function upgrade(plan) {
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
       body: JSON.stringify({
         plan,
-        email:       _fbUser.email,
-        uid:         _fbUser.uid,
         success_url: origin + '/success.html?plan=' + plan,
         cancel_url:  origin + '/index.html#pricing',
       }),

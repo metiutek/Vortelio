@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"net"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/vortelio/vortelio/internal/config"
 	"github.com/vortelio/vortelio/internal/hub"
+	vrt "github.com/vortelio/vortelio/internal/runtime"
 	"github.com/vortelio/vortelio/internal/server"
 )
 
@@ -172,85 +175,77 @@ type ServeCommand struct{}
 func NewServeCommand() *ServeCommand { return &ServeCommand{} }
 func (c *ServeCommand) Name() string { return "serve" }
 func (c *ServeCommand) Run(args []string) error {
-	port := ""
-	host := ""
-	apiKey := ""
-	noBrowser := false
-	remote := false
-	background := false
-	var bgArgs []string
-
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--port", "-p":
-			if i+1 < len(args) {
-				port = args[i+1]
-				bgArgs = append(bgArgs, args[i], args[i+1])
-				i++
-			}
-		case "--host":
-			if i+1 < len(args) {
-				host = args[i+1]
-				bgArgs = append(bgArgs, args[i], args[i+1])
-				i++
-			}
-		case "--remote":
-			remote = true
-			bgArgs = append(bgArgs, args[i])
-		case "--api-key":
-			if i+1 < len(args) {
-				apiKey = args[i+1]
-				bgArgs = append(bgArgs, args[i], args[i+1])
-				i++
-			}
-		case "--no-browser":
-			noBrowser = true
-		case "--bg", "--background":
-			background = true
+	cfg := config.Load()
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	port := cfg.Port
+	flags.IntVar(&port, "port", port, "server port")
+	flags.IntVar(&port, "p", port, "server port")
+	host := flags.String("host", "", "address to bind")
+	remote := flags.Bool("remote", false, "serve authenticated LAN chat only")
+	apiKey := flags.String("api-key", "", "Bearer key (prefer VORTELIO_SERVER_KEY)")
+	noGUI := flags.Bool("no-browser", false, "do not open the UI")
+	var background bool
+	flags.BoolVar(&background, "bg", false, "run in background")
+	flags.BoolVar(&background, "background", false, "run in background")
+	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return nil
 		}
+		return err
 	}
-
+	if flags.NArg() != 0 || port < 1 || port > 65535 {
+		return fmt.Errorf("usage: vortelio serve [--remote] [--port 1-65535]")
+	}
+	bind := cfg.BindAddr
+	if *host != "" {
+		bind = *host
+	} else if *remote {
+		bind = "0.0.0.0"
+	}
+	lan := *remote || (bind != "localhost" && !net.ParseIP(bind).IsLoopback())
+	key := *apiKey
+	if key == "" && lan {
+		key = os.Getenv("VORTELIO_SERVER_KEY")
+	}
+	if key == "" {
+		key = cfg.APIKey
+	}
+	if lan && (strings.TrimSpace(key) == "" || strings.ContainsAny(key, " \r\n\t")) {
+		return fmt.Errorf("LAN access requires VORTELIO_SERVER_KEY or --api-key. Generate a key with vortelio remote keygen")
+	}
+	portStr := strconv.Itoa(port)
+	addr := net.JoinHostPort(bind, portStr)
+	localURL := "http://localhost:" + portStr
 	if background {
+		if lan && *apiKey != "" {
+			return fmt.Errorf("use VORTELIO_SERVER_KEY for --bg so the key stays out of process arguments")
+		}
+		bgArgs := []string{"--port", portStr, "--host", bind}
+		if lan {
+			bgArgs = append(bgArgs, "--remote")
+		} else if *apiKey != "" {
+			bgArgs = append(bgArgs, "--api-key", key)
+		}
 		pid, err := LaunchServiceDetachedWithArgs(bgArgs)
 		if err != nil {
 			return fmt.Errorf("background start failed: %w", err)
 		}
-		portDisp := port
-		if portDisp == "" {
-			portDisp = "11500"
-		}
-		fmt.Printf("Vortelio started in background (PID: %d)\n", pid)
-		fmt.Printf("GUI: http://localhost:%s\n", portDisp)
-		fmt.Printf("Stop with: vortelio stop\n")
+		fmt.Printf("Vortelio started in background (PID: %d) on %s\nStop with: vortelio stop --port %d\n", pid, addr, port)
 		return nil
 	}
-
-	cfg := config.Load()
-	if port != "" {
-		var p int
-		fmt.Sscanf(port, "%d", &p)
-		if p > 0 {
-			cfg.Port = p
-		}
+	cfg.Port, cfg.BindAddr = port, bind
+	noBrowser := *noGUI || lan
+	var mux http.Handler
+	if lan {
+		mux = server.NewRemoteHandler(key)
+	} else {
+		cfg.APIKey = key
+		mux = server.NewMux()
 	}
-	if host != "" {
-		cfg.BindAddr = host
-	}
-	if remote && cfg.BindAddr == "127.0.0.1" {
-		cfg.BindAddr = "0.0.0.0"
-	}
-	if apiKey != "" {
-		cfg.APIKey = apiKey
-	}
-
-	portStr := fmt.Sprintf("%d", cfg.Port)
-	addr := cfg.BindAddr + ":" + portStr
-	localURL := "http://localhost:" + portStr
-	mux := server.NewMux()
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		if strings.Contains(err.Error(), "bind") || strings.Contains(err.Error(), "address already in use") {
+		if !lan && IsServiceRunning(portStr) {
 			fmt.Printf("ℹ️   Server already running at %s\n", localURL)
 			if !noBrowser {
 				fmt.Println("    Apertura GUI...")
@@ -261,15 +256,20 @@ func (c *ServeCommand) Run(args []string) error {
 		return err
 	}
 
-	fmt.Printf("🌐  Vortelio Web UI → %s\n", localURL)
-	if cfg.BindAddr != "127.0.0.1" && cfg.BindAddr != "localhost" {
-		hostname, _ := os.Hostname()
-		fmt.Printf("🔗  Accesso remoto  → http://%s:%s\n", hostname, portStr)
-		if cfg.APIKey != "" {
-			fmt.Printf("🔑  API key attiva  (Authorization: Bearer %s)\n", cfg.APIKey)
+	if lan {
+		fmt.Println("Vortelio LAN chat | Bearer key required | HTTP: trusted networks only")
+		if ip := net.ParseIP(bind); ip != nil && ip.IsUnspecified() {
+			addrs, _ := net.InterfaceAddrs()
+			for _, a := range addrs {
+				if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsPrivate() {
+					fmt.Println("Connect:", "http://"+net.JoinHostPort(n.IP.String(), portStr))
+				}
+			}
 		} else {
-			fmt.Printf("⚠️   No API key — remote access open to everyone\n")
+			fmt.Println("Connect: http://" + addr)
 		}
+	} else {
+		fmt.Println("Vortelio Web UI:", localURL)
 	}
 	fmt.Printf("    Press Ctrl+C to stop.\n\n")
 	// Install llama.cpp if missing / keep it current, in the background.
@@ -291,12 +291,15 @@ func (c *ServeCommand) Run(args []string) error {
 		}()
 	}
 
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 
 	// Graceful shutdown su SIGINT/SIGTERM o /api/shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(quit)
+	drained := make(chan struct{})
 	go func() {
+		defer close(drained)
 		select {
 		case <-quit:
 		case <-server.ShutdownCh():
@@ -304,12 +307,16 @@ func (c *ServeCommand) Run(args []string) error {
 		fmt.Println("\n⏹️   Arresto server...")
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		srv.Shutdown(ctx)
+		if err := srv.Shutdown(ctx); err != nil {
+			srv.Close()
+		}
 	}()
 
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		return err
 	}
+	<-drained
+	vrt.GlobalModelManager.Shutdown()
 	fmt.Println("✅  Server stopped.")
 	return nil
 }
@@ -334,22 +341,40 @@ type StopCommand struct{}
 func NewStopCommand() *StopCommand  { return &StopCommand{} }
 func (c *StopCommand) Name() string { return "stop" }
 func (c *StopCommand) Run(args []string) error {
-	port := "11500"
-	for i := 0; i < len(args)-1; i++ {
-		if args[i] == "--port" || args[i] == "-p" {
-			port = args[i+1]
+	flags := flag.NewFlagSet("stop", flag.ContinueOnError)
+	port := config.Get().Port
+	flags.IntVar(&port, "port", port, "server port")
+	flags.IntVar(&port, "p", port, "server port")
+	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return nil
 		}
+		return err
 	}
-
-	// Try graceful HTTP shutdown first
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Post("http://localhost:"+port+"/api/shutdown", "application/json", nil)
+	if flags.NArg() != 0 || port < 1 || port > 65535 {
+		return fmt.Errorf("invalid stop arguments")
+	}
+	client := &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/shutdown", port), nil)
+	key := os.Getenv("VORTELIO_SERVER_KEY")
+	if key == "" {
+		key = config.Get().APIKey
+	}
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := client.Do(req)
 	if err == nil {
 		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return fmt.Errorf("shutdown refused (HTTP %d). Check port and VORTELIO_SERVER_KEY", resp.StatusCode)
+		}
 		fmt.Println("Vortelio stopped.")
 		return nil
 	}
-
+	if flags.NFlag() > 0 {
+		return fmt.Errorf("server unavailable on port %d: %w", port, err)
+	}
 	// Fallback: PID file
 	pidPath := filepath.Join(config.HomeDir(), "vortelio.pid")
 	data, err := os.ReadFile(pidPath)

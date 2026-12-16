@@ -3,6 +3,8 @@ package runtime
 import (
 	"archive/tar"
 	"compress/gzip"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -119,5 +121,25 @@ func TestExtractTarGzFlatKeepsSymlinks(t *testing.T) {
 	}
 	if l, err := os.Readlink(filepath.Join(out, "libllama.so")); err != nil || l != "libllama.so.0" {
 		t.Fatalf("symlink = %q, %v", l, err)
+	}
+}
+
+func TestNewestCompatible(t *testing.T) {
+	releases := []llamaRelease{
+		{TagName: "v1.2.0", Assets: []llamaAsset{{Name: "nightly-tag.txt"}}},
+		{TagName: "b3", Assets: []llamaAsset{{Name: "llama-b3-bin-ubuntu-x64.tar.gz"}}},
+		{TagName: "b2", Assets: []llamaAsset{{Name: "llama-b2-bin-win-cpu-x64.zip"}}},
+		{TagName: "b4", Assets: []llamaAsset{{Name: "llama-b4-bin-win-cpu-x64.zip"}}},
+	}
+	if _, n, err := newestCompatible(releases, "windows", "amd64", BackendCPU); err != nil || n != 4 {
+		t.Fatalf("build %d: %v", n, err)
+	}
+}
+func TestRejectBadLlamaDigest(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("abc")) }))
+	defer server.Close()
+	err := fetchAndExtract(&llamaAsset{URL: server.URL, Name: "test.zip", Size: 3, Digest: "sha256:bad"}, t.TempDir(), func(float64) {})
+	if err == nil || err.Error() != "missing or invalid SHA-256 for test.zip" {
+		t.Fatal(err)
 	}
 }

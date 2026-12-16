@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.25'
+          go-version-file: vortelio/go.mod
           cache-dependency-path: vortelio/go.sum
       - name: gofmt
         run: |
@@ -33,6 +33,9 @@ jobs:
       - run: go vet ./...
       - run: go build ./...
       - run: go test ./... -race -timeout 5m
+      - run: go vet ./... && go test ./... -race -timeout 5m
+        working-directory: website/backend
+        shell: bash
 
   python:
     name: Python wrapper
@@ -40,6 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
+      - run: python -m unittest discover -s tests
+        working-directory: vortelio-pip
+        env:
+          PYTHONPATH: src
       - run: uv build
         working-directory: vortelio-pip
       - run: uv tool install --reinstall ./vortelio-pip/dist/*.whl

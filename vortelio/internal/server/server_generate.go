@@ -168,7 +168,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 	// chat to it — it already runs these models. This is the "it worked before"
 	// path: Vortelio acting as an Ollama-compatible front-end.
 	if strings.HasPrefix(model.Source, "ollama-import") {
-		if streamFromOllama(w, model, req) {
+		if streamFromOllama(w, r, model, req) {
 			return
 		}
 		// If Ollama isn't reachable we fall through and let llama.cpp try.
@@ -281,6 +281,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 	messages = compactMessages(messages, systemPrompt, req.Prompt, ctxBudget)
 
 	sopts := runtime.StreamOpts{
+		Ctx:          r.Context(),
 		Prompt:       req.Prompt,
 		System:       systemPrompt,
 		Messages:     messages,
@@ -360,7 +361,10 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 			response.WriteString(token)
 		}, toolEmitter)
 		// Save context session
-		newCtx := saveContext(req.Context, req.Prompt, response.String(), messages)
+		var newCtx []int
+		if !req.Incognito {
+			newCtx = saveContext(req.Context, req.Prompt, response.String(), messages)
+		}
 		obj := map[string]interface{}{
 			"model": modelID, "created_at": time.Now().UTC().Format(time.RFC3339Nano),
 			"response": response.String(), "done": true, "done_reason": "stop",
@@ -398,7 +402,10 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 		flush()
 	}, toolEmitter)
 
-	newCtx := saveContext(req.Context, req.Prompt, response.String(), messages)
+	var newCtx []int
+	if !req.Incognito {
+		newCtx = saveContext(req.Context, req.Prompt, response.String(), messages)
+	}
 	doneObj := map[string]interface{}{
 		"model": modelID, "created_at": time.Now().UTC().Format(time.RFC3339Nano),
 		"response": "", "done": true, "done_reason": "stop",
@@ -600,7 +607,7 @@ func saveContext(prevCtx []int, prompt, response string, existingMsgs []map[stri
 // were imported from Ollama (and that llama.cpp may not be able to load itself,
 // e.g. Gemma 3n / Qwen3). Returns true if it handled the request (Ollama was
 // reachable); false means Ollama is down and the caller should try llama.cpp.
-func streamFromOllama(w http.ResponseWriter, model *hub.Model, req GenerateRequest) bool {
+func streamFromOllama(w http.ResponseWriter, r *http.Request, model *hub.Model, req GenerateRequest) bool {
 	port := config.Get().OllamaPort
 	if port == 0 {
 		port = 11434
@@ -650,11 +657,23 @@ func streamFromOllama(w http.ResponseWriter, model *hub.Model, req GenerateReque
 	// before any token lets us cleanly retry on CPU. Returns (handled, oom).
 	attempt := func(forceCPU bool) (handled bool, oom bool) {
 		payload := map[string]interface{}{"model": ollamaModel, "messages": msgs, "stream": streaming}
+		options := map[string]int{}
 		if forceCPU {
-			payload["options"] = map[string]interface{}{"num_gpu": 0}
+			options["num_gpu"] = 0
+		}
+		if n := ollamaOptions(req.Options).MaxTokens; n > 0 {
+			options["num_predict"] = n
+		}
+		if len(options) > 0 {
+			payload["options"] = options
 		}
 		body, _ := json.Marshal(payload)
-		resp, err := http.Post(base+"/api/chat", "application/json", bytes.NewReader(body))
+		call, err := http.NewRequestWithContext(r.Context(), "POST", base+"/api/chat", bytes.NewReader(body))
+		if err != nil {
+			return false, false
+		}
+		call.Header.Set("Content-Type", "application/json")
+		resp, err := (&http.Client{Timeout: 30 * time.Minute}).Do(call)
 		if err != nil {
 			return false, false
 		}
@@ -761,7 +780,7 @@ func streamFromOllama(w http.ResponseWriter, model *hub.Model, req GenerateReque
 		return true, false
 	}
 
-	handled, oom := attempt(false)
+	handled, oom := attempt(req.ForceCPU)
 	if !handled && oom {
 		// GPU offload OOM'd in Ollama — retry on CPU (slower, but it runs).
 		handled, _ = attempt(true)

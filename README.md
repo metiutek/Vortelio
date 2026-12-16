@@ -444,7 +444,7 @@ Yes — Metal acceleration via llama.cpp for LLMs, MPS backend for diffusers (im
 `vortelio serve --bg` — detached process, PID saved to `~/.vortelio/vortelio.pid`. Stop with `vortelio stop`.
 
 **Can I self-host Vortelio for my team?**
-Yes. `vortelio serve --remote --port 11500` exposes the API on your LAN. Optionally protect with `--api-key yourkey`.
+Yes. The [home server guide](docs/lan.md) covers setup, authentication and troubleshooting. A network listener now requires a key and serves installed chat models only. Run the GUI on your client PC.
 
 **Where are models and data stored?**
 Models: `~/.vortelio/`. Chat history: browser `localStorage` only. Nothing is sent externally unless you explicitly enable a Cloud provider.

@@ -285,6 +285,30 @@ func (m *ModelManager) Unload(model *hub.Model) {
 	}
 }
 
+// Shutdown cancels pending starts as well as unloading ready models. During
+// ordinary GPU eviction UnloadAll must not abort the load requesting memory.
+func (m *ModelManager) Shutdown() {
+	m.mu.Lock()
+	var pending []<-chan struct{}
+	for _, call := range m.loading {
+		pending = append(pending, call.done)
+		if r := call.loading; r != nil && !r.aborted() {
+			close(r.abort)
+		}
+	}
+	m.mu.Unlock()
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	defer m.UnloadAll()
+	for _, done := range pending {
+		select {
+		case <-done:
+		case <-deadline.C:
+			return
+		}
+	}
+}
+
 // UnloadAll stops every running llama-server (e.g. before replacing llama.cpp,
 // or when an image/video/audio engine needs the GPU).
 func (m *ModelManager) UnloadAll() {

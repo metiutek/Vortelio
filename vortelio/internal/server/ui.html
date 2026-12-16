@@ -67,7 +67,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   transition: width .2s cubic-bezier(.4,0,.2,1), padding .2s, border .2s;
 }
 .sidebar.collapsed {
-  width: 0; padding: 0; border-right: none;
+  visibility: hidden; width: 0; padding: 0; border-right: none;
 }
 .sidebar-logo {
   display: flex; align-items: center; gap: 10px;
@@ -379,10 +379,10 @@ textarea.inp::placeholder { color: var(--text3); }
   background: var(--bg); border: 1px solid var(--border2);
   border-radius: var(--radius-sm); box-shadow: 0 8px 32px rgba(0,0,0,.15);
   z-index: 1000; min-width: 220px; overflow: hidden;
-  opacity: 0; transform: translateY(6px) scale(.98); pointer-events: none;
+  visibility: hidden; opacity: 0; transform: translateY(6px) scale(.98); pointer-events: none;
   transition: opacity .14s, transform .14s cubic-bezier(.4,0,.2,1);
 }
-.dd-menu.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: all; }
+.dd-menu.open { visibility: visible; opacity: 1; transform: translateY(0) scale(1); pointer-events: all; }
 .dd-item {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 14px; cursor: pointer; font-size: 13px;
@@ -504,14 +504,14 @@ textarea.inp::placeholder { color: var(--text3); }
 .overlay.show { display: flex; }
 .dialog {
   background: var(--bg); border: 1px solid var(--border2);
-  border-radius: var(--radius); padding: 24px; min-width: 320px; max-width: 400px;
+  border-radius: var(--radius); padding: 24px; min-width: min(320px, 92vw); max-width: min(400px, 92vw); max-height: 92dvh; overflow-y: auto;
   box-shadow: 0 20px 60px rgba(0,0,0,.15);
   animation: dlgIn .18s ease;
 }
 @keyframes dlgIn { from { opacity: 0; transform: scale(.95) translateY(8px); } to { opacity: 1; transform: none; } }
 .dlg-title { font-weight: 500; font-size: 16px; margin-bottom: 8px; }
 .dlg-body { font-size: 14px; color: var(--text2); margin-bottom: 20px; line-height: 1.5; }
-.dlg-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.dlg-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 /* Animations */
 @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -839,7 +839,7 @@ body.side-open #main { padding-right: min(46%, 660px); transition: padding-right
 }
 .auth-card {
   background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
-  padding:36px 32px;width:340px;box-shadow:0 8px 32px rgba(0,0,0,.12);
+  padding:clamp(18px, 6vw, 32px);width:min(340px, calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.12);
 }
 .auth-logo { display:flex;align-items:center;gap:10px;margin-bottom:28px;justify-content:center; }
 .auth-logo-mark { width:36px;height:36px;background:var(--text);border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;color:#fff;font-weight:500; }
@@ -1847,7 +1847,7 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
       </div>
       <div style="flex:1"></div>
       <div id="remote-topbar-badge" style="display:none;align-items:center;gap:5px;font-size:11px;background:var(--accent);color:#fff;padding:3px 9px;border-radius:12px;cursor:pointer;margin-right:4px" onclick="openSettings()" title="Remote server active — click to configure">
-        <span id="remote-topbar-label">remote</span>
+        <span id="remote-topbar-label" style="max-width:16vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">remote</span>
       </div>
       <div class="topbar-right">
         <button class="topbar-btn act-btn" id="act-btn" onclick="toggleActivity(event)" title="What is running now" style="display:none">
@@ -2666,6 +2666,34 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
   </div>
   <div class="settings-body">
 
+    <!-- Remote Server -->
+    <div class="settings-section" id="lan-settings">
+      <div class="settings-section-title">Remote Server</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.5">
+        Run <code>vortelio serve --remote</code> on the other PC. Use HTTP only on a trusted LAN. The key stays in this tab. Remote chat sends the conversation without tools or personal instructions.
+      </div>
+      <div style="margin-bottom:10px">
+        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server URL</label>
+        <input id="remote-url-input" type="url" placeholder="http://192.168.1.100:11500"
+          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
+          oninput="remoteSettingsChanged()">
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server key</label>
+        <input autocomplete="off" id="remote-key-input" type="password" placeholder="Bearer token..."
+          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
+          oninput="remoteSettingsChanged()">
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">
+        <input type="checkbox" id="remote-cpu"> Use server CPU on next model load
+      </label>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" onclick="saveRemoteSettings()" style="flex:1">Test &amp; connect</button>
+        <button class="btn" onclick="clearRemoteSettings()" style="flex:1">Clear (use local)</button>
+      </div>
+      <div role="status" id="remote-status" style="margin-top:8px;font-size:12px;color:var(--text3)"></div>
+    </div>
+
     <!-- Appearance -->
     <div class="settings-section">
       <div class="settings-section-title">General</div>
@@ -2813,30 +2841,7 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
     <details class="settings-advanced" style="margin-top:6px">
     <summary style="cursor:pointer;font-size:13px;color:var(--text2);padding:8px 0;list-style:none">Advanced settings</summary>
 
-    <!-- Remote Server -->
-    <div class="settings-section">
-      <div class="settings-section-title">Remote Server</div>
-      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.5">
-        Connect this GUI to a remote Vortelio or Ollama-compatible server. Leave blank to use local server.
-      </div>
-      <div style="margin-bottom:10px">
-        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server URL</label>
-        <input id="remote-url-input" type="url" placeholder="http://192.168.1.100:11500"
-          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
-          oninput="remoteSettingsChanged()">
-      </div>
-      <div style="margin-bottom:12px">
-        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">API Key (optional)</label>
-        <input id="remote-key-input" type="password" placeholder="Bearer token..."
-          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
-          oninput="remoteSettingsChanged()">
-      </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn primary" onclick="saveRemoteSettings()" style="flex:1">Apply</button>
-        <button class="btn" onclick="clearRemoteSettings()" style="flex:1">Clear (use local)</button>
-      </div>
-      <div id="remote-status" style="margin-top:8px;font-size:12px;color:var(--text3)"></div>
-    </div>
+
 
     <!-- Server Config -->
     <div class="settings-section">
@@ -2938,7 +2943,7 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
       <button class="onb-card" onclick="localStorage.setItem('vortelio_onboarded','1');closeOnboarding();openConnect('')">
         <div class="onb-emoji"></div>
         <div class="onb-txt"><div class="onb-h">Use a cloud assistant</div>
-          <div class="onb-d">Fast and powerful, nothing to download. Needs a free API key from a provider (OpenAI, Anthropic or Google).</div></div>
+          <div class="onb-d">Fast and powerful, nothing to download. Requires a provider API key. Usage charges may apply.</div></div>
       </button>
     </div>
     <!-- Local download progress -->
@@ -3060,11 +3065,11 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
     <!-- Login form -->
     <div id="auth-login-form">
       <div class="auth-field">
-        <label>Email</label>
+        <label for="auth-email">Email</label>
         <input type="email" id="auth-email" placeholder="name@example.com" autocomplete="email">
       </div>
       <div class="auth-field">
-        <label>Password</label>
+        <label for="auth-pwd">Password</label>
         <input type="password" id="auth-pwd" placeholder="••••••••" autocomplete="current-password"
           onkeydown="if(event.key==='Enter')authLogin()">
       </div>
@@ -3252,14 +3257,6 @@ var _fbApp = null, _fbAuth = null, _fbUser = null, _fbIdToken = null, _fbProfile
   window.fetch = function(url, opts) {
     opts = opts || {};
     if (typeof url === 'string' && (url.startsWith('/api') || url.startsWith('/v1'))) {
-      const remote = localStorage.getItem('vortelio_remote_url');
-      const key    = localStorage.getItem('vortelio_remote_key');
-      if (remote) {
-        url = remote.replace(/\/$/, '') + url;
-        const headers = Object.assign({}, opts.headers || {});
-        if (key) headers['Authorization'] = 'Bearer ' + key;
-        opts = Object.assign({}, opts, { headers });
-      }
       // Inject Firebase ID token for auth-protected endpoints
       if (_fbIdToken && (url.includes('/api/user') || url.includes('/api/chats') ||
           url.includes('/api/proxy') || url.includes('/api/stripe'))) {
@@ -3817,7 +3814,7 @@ function applyLang() {
   // Auth elements
   const authSkipEl = document.getElementById('auth-skip');
   if (authSkipEl) {
-    const a = authSkipEl.querySelector('a');
+    const a = authSkipEl.querySelector('button');
     if (a) a.textContent = t('authSkip');
   }
 
@@ -3834,6 +3831,7 @@ let contextSize = parseInt(localStorage.getItem('pullai_ctx') || '4096');
 
 function openSettings() {
   document.getElementById('settings-panel').classList.add('open');
+  document.querySelector('#settings-panel .settings-body').scrollTop = 0;
   document.getElementById('settings-overlay').classList.add('open');
   const as = document.getElementById('set-autosave'); if (as) as.checked = autoSaveOn;
   fetch('/api/config').then(r => r.json()).then(c => {
@@ -3861,10 +3859,11 @@ function openSettings() {
   // Pre-fill remote server inputs
   const remUrlIn = document.getElementById('remote-url-input');
   const remKeyIn = document.getElementById('remote-key-input');
-  if (remUrlIn) remUrlIn.value = localStorage.getItem('vortelio_remote_url') || '';
-  if (remKeyIn) remKeyIn.value = localStorage.getItem('vortelio_remote_key') || '';
+  if (remUrlIn) remUrlIn.value = sessionStorage.getItem('vortelio_remote_url') || '';
+  document.getElementById('remote-cpu').checked = sessionStorage.getItem('vortelio_remote_cpu') === '1';
+  if (remKeyIn) remKeyIn.value = sessionStorage.getItem('vortelio_remote_key') || '';
   const remSt = document.getElementById('remote-status');
-  if (remSt) remSt.textContent = localStorage.getItem('vortelio_remote_url') ? 'Remote server active' : '';
+  if (remSt) remSt.textContent = lanModels.length ? 'Connected - ' + lanModels.length + ' chat model(s)' : lanURL() ? 'Reconnect to refresh models.' : '';
 
   // Render per-type defaults
   const types = [...new Set(installedModels.map(m => m.type))];
@@ -3915,11 +3914,11 @@ function closeSettings() {
 
 // ── Remote server settings ─────────────────────────────────────────────────
 function updateRemoteBadge() {
-  const url = localStorage.getItem('vortelio_remote_url');
+  const url = sessionStorage.getItem('vortelio_remote_url');
   const badge = document.getElementById('remote-topbar-badge');
   const label = document.getElementById('remote-topbar-label');
   if (!badge) return;
-  if (url) {
+  if (url && lanModels.length) {
     try {
       const h = new URL(url).hostname;
       label.textContent = h;
@@ -3930,40 +3929,100 @@ function updateRemoteBadge() {
   }
 }
 
-function saveRemoteSettings() {
-  const url = (document.getElementById('remote-url-input')?.value || '').trim();
-  const key = (document.getElementById('remote-key-input')?.value || '').trim();
-  if (url) {
-    localStorage.setItem('vortelio_remote_url', url);
-    if (key) localStorage.setItem('vortelio_remote_key', key);
-    else localStorage.removeItem('vortelio_remote_key');
-    const st = document.getElementById('remote-status');
-    if (st) st.textContent = 'Remote server active — reloading models...';
+// Remote keys live only in this tab. The only cross-origin requests are
+// explicit catalog reads and text chat; account and admin APIs stay local.
+let lanModels = [], lanCheck = 0;
+const lanURL = () => sessionStorage.getItem('vortelio_remote_url') || '';
+const lanPrefix = () => 'lan:' + lanURL() + '#';
+const isLAN = v => typeof v === 'string' && v.startsWith('lan:');
+function lanFetch(url, key, path, options = {}) {
+  return fetch(url + path, {...options, redirect:'error', credentials:'omit', referrerPolicy:'no-referrer',
+    headers:{...options.headers, Authorization:'Bearer ' + key}});
+}
+function remoteAddress(input) {
+  const u = new URL(input.includes('://') ? input : 'http://' + input);
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password ||
+      u.pathname !== '/' || u.search || u.hash) throw Error('Use only the server address and port.');
+  return u.origin;
+}
+async function checkLAN(url, key) {
+  const r = await lanFetch(url, key, '/api/models', {signal:AbortSignal.timeout(10000)});
+  if (!r.ok) throw Error(r.status === 401 ? 'Server rejected the key.' : 'Server returned HTTP ' + r.status);
+  const data = await r.json();
+  if (!Array.isArray(data.models)) throw Error('Expected a Vortelio server.');
+  const models = data.models.filter(m => m.type === 'llm' && m.name && m.tag);
+  if (!models.length) throw Error('Connected, but no chat models installed. Run vortelio pull on the server.');
+  return models;
+}
+async function saveRemoteSettings() {
+  const seq = ++lanCheck;
+  const st = document.getElementById('remote-status');
+  try {
+    const url = remoteAddress(document.getElementById('remote-url-input').value.trim());
+    const key = document.getElementById('remote-key-input').value.trim();
+    if (!key) throw Error('Enter the server key.');
+    st.textContent = 'Checking server...';
+    const models = await checkLAN(url, key);
+    if (seq !== lanCheck) return;
+    sessionStorage.setItem('vortelio_remote_cpu',document.getElementById('remote-cpu').checked ? '1' : '0');
+    sessionStorage.setItem('vortelio_remote_url', url);
+    sessionStorage.setItem('vortelio_remote_key', key);
+    document.getElementById('remote-url-input').value = url;
+    lanModels = models;
     updateRemoteBadge();
-    loadModels();
-    toast('Remote: ' + url);
-  } else {
-    clearRemoteSettings();
+    updateModelDDForDomain();
+    if (domain === 'chat' && !chatHistory.length && !isGenerating) {
+      const first = models[0];
+      selectModel(lanPrefix() + 'llm/' + first.name + ':' + first.tag, first.display_name || prettyModelName(first.name,first.tag));
+    }
+    st.textContent = 'Connected - ' + models.length + ' chat model(s). Choose LAN in the model menu.';
+  } catch(e) {
+    if (seq === lanCheck) st.textContent = 'Connection failed. ' + e.message;
   }
 }
-
-function clearRemoteSettings() {
-  localStorage.removeItem('vortelio_remote_url');
-  localStorage.removeItem('vortelio_remote_key');
-  const urlIn = document.getElementById('remote-url-input');
-  const keyIn = document.getElementById('remote-key-input');
-  if (urlIn) urlIn.value = '';
-  if (keyIn) keyIn.value = '';
-  const st = document.getElementById('remote-status');
-  if (st) st.textContent = '';
-  updateRemoteBadge();
-  loadModels();
-  toast('Local server restored');
+async function restoreLAN() {
+  if (!lanURL()) return;
+  const seq = ++lanCheck;
+  try {
+    const models = await checkLAN(lanURL(), sessionStorage.getItem('vortelio_remote_key'));
+    if (seq !== lanCheck) return;
+    lanModels = models;
+    updateRemoteBadge();
+    updateModelDDForDomain();
+  } catch(e) {
+    if (seq === lanCheck) toast('Remote server unavailable. Check Settings.', 'err');
+  }
 }
-
+function clearRemoteSettings() {
+  ++lanCheck;
+  sessionStorage.removeItem('vortelio_remote_cpu');
+  document.getElementById('remote-cpu').checked = false;
+  localStorage.removeItem('vortelio_remote_key');
+  localStorage.removeItem('vortelio_remote_url');
+  sessionStorage.removeItem('vortelio_remote_url');
+  sessionStorage.removeItem('vortelio_remote_key');
+  lanModels = [];
+  document.getElementById('remote-url-input').value = '';
+  document.getElementById('remote-key-input').value = '';
+  document.getElementById('remote-status').textContent = 'Disconnected';
+  updateRemoteBadge();
+  updateModelDDForDomain();
+  updateWelcomeSuggestions();
+}
 function remoteSettingsChanged() {
+  ++lanCheck;
   const st = document.getElementById('remote-status');
-  if (st) st.textContent = '';
+  st.textContent = '';
+  if (document.activeElement?.id === 'remote-url-input') document.getElementById('remote-key-input').value = '';
+}
+function generateText(payload, signal) {
+  const opts = {method:'POST', headers:{'Content-Type':'application/json'}, signal};
+  if (!isLAN(payload.model)) return fetchRetry('/api/generate', {...opts,body:JSON.stringify(payload)});
+  if (!lanURL() || !payload.model.startsWith(lanPrefix())) throw Error('Reconnect to the model server in Settings.');
+  const body = JSON.stringify({model:payload.model.slice(lanPrefix().length), prompt:payload.prompt,
+    force_cpu:sessionStorage.getItem("vortelio_remote_cpu") === "1",
+    messages:payload.messages, stream:payload.stream, think:payload.think, incognito:true});
+  return lanFetch(lanURL(),sessionStorage.getItem('vortelio_remote_key'),'/api/generate',{...opts,body});
 }
 
 function setTheme(theme) {
@@ -4094,6 +4153,7 @@ async function _titleViaCloud(promptText) {
 }
 
 async function generateChatTitle(userText, aiText) {
+  if (isLAN(selectedModel)) return '';
   const prompt =
     'Sei un generatore di titoli. Leggi la conversazione e rispondi SOLO con un titolo di 3-6 parole ' +
     'che ne riassuma l\'argomento, nella stessa lingua dell\'utente. Niente virgolette, niente punto finale, ' +
@@ -4148,7 +4208,7 @@ function snapshotActiveTab() {
 function applyTab(t) {
   chatHistory = t.history || [];
   currentChatId = t.chatId || null;
-  if (t.model) { selectedModel = t.model; if (t.modelLbl) document.getElementById('model-lbl').textContent = t.modelLbl; }
+  if (t.model) autoPick(t.model, (t.modelLbl || t.model).replace(/^LAN - /, ''));
   const msgs = document.getElementById('msgs');
   msgs.innerHTML = '';
   if (t.nodes && t.nodes.length) { t.nodes.forEach(n => msgs.appendChild(n)); t.nodes = []; }
@@ -4411,9 +4471,13 @@ function init() {
   applyTheme(currentTheme);
   authApplySession(); // show overlay immediately while Firebase loads
   loadFirebaseSDK();  // non-blocking: the UI works offline; sign-in appears once the SDK is up
-  if (window.innerWidth < 760) document.querySelector('.sidebar')?.classList.add('collapsed');
+  const smallScreen = window.matchMedia('(max-width: 760px)');
+  const sidebar = document.querySelector('.sidebar');
+  if (smallScreen.matches) sidebar?.classList.add('collapsed');
+  smallScreen.addEventListener('change', e => sidebar?.classList.toggle('collapsed', e.matches));
   applyLang();
   updateRemoteBadge();
+  restoreLAN();
   loadSavedChats();
   setType('chat','💬','LLM', document.querySelector('#type-dd .dd-item'));
   // Try to connect immediately, then retry every 2s until connected, then poll every 15s
@@ -4701,7 +4765,7 @@ function autoSelectModel() {
 // Decide whether to show first-run onboarding (no model + no cloud key + not done).
 let _onbDeferred = false;
 function maybeShowOnboarding() {
-  if (localStorage.getItem('vortelio_onboarded')) return;
+  if (lanURL() || localStorage.getItem('vortelio_onboarded')) return;
   // Never stack it under the sign-in overlay: wait until that is dismissed.
   const ao = document.getElementById('auth-overlay');
   if (ao && ao.style.display !== 'none') { _onbDeferred = true; return; }
@@ -4840,11 +4904,15 @@ function updateModelDDForDomain() {
       models.push({ v: 'customep:' + ep.id, l: ep.label || ep.model, tag: '' + (ep.name || 'server'), meta: ep.name || 'server', cloud: true });
     }
   }
+  if (domain === 'chat') for (const m of lanModels) {
+    models.push({lan:true, v:lanPrefix()+'llm/'+m.name+':'+m.tag, l:m.display_name || prettyModelName(m.name,m.tag), meta:m.size_human || ''});
+  }
   const _dd = document.getElementById('model-dd');
   if (!_dd || !_dd.classList.contains('open')) buildModelDD(models);
   // An automatic pick made before the local models were listed (cloud providers
   // can load first) is revisited: local models are the default.
-  const autoCloud = _modelAutoPicked && mine.length && !mine.some(m => `${m.type}/${m.name}:${m.tag}` === selectedModel);
+  const autoCloud = !isLAN(selectedModel) && _modelAutoPicked && mine.length && !mine.some(m => `${m.type}/${m.name}:${m.tag}` === selectedModel);
+  if (isLAN(selectedModel) && domain === 'chat' && lanURL() && selectedModel.startsWith(lanPrefix()) && !lanModels.length) return;
   if (!models.find(m => m.v === selectedModel) || autoCloud) {
     const first = models[0];
     if (first) { autoPick(first.v, first.l); _modelAutoPicked = !mine.length; }
@@ -4915,7 +4983,8 @@ function renderModelRows() {
   if (!body) return;
   const q = _mpQuery.trim().toLowerCase();
   const hit = m => !q || (m.l + ' ' + (m.meta || '') + ' ' + m.v).toLowerCase().includes(q);
-  const local = _ddModels.filter(m => !m.cloud && hit(m));
+  const local = _ddModels.filter(m => !m.lan && !m.cloud && hit(m));
+  const remote = _ddModels.filter(m => m.lan && hit(m));
   const cloud = _ddModels.filter(m => m.cloud && hit(m));
   const row = m => {
     const sel = m.v === selectedModel;
@@ -4932,6 +5001,7 @@ function renderModelRows() {
   };
   let html = '';
   if (local.length) html += '<div class="mp-sec">On this computer</div>' + local.map(row).join('');
+  if (remote.length) html += '<div class="mp-sec">LAN - ' + esc(lanURL()) + '</div>' + remote.map(row).join('');
   if (cloud.length) {
     const open = _mpCloudOpen || !!q || cloud.some(m => m.v === selectedModel);
     html += `<div class="mp-sec">Cloud · ${cloud.length}<button onclick="event.stopPropagation();_mpCloudOpen=!_mpCloudOpen;renderModelRows()">${open ? 'Hide' : 'Show'}</button></div>`;
@@ -5047,7 +5117,8 @@ function renderModelState() {
   const dot = document.getElementById('model-state');
   if (!dot) return;
   let cls = '', tip = 'Not loaded — it loads when you pick it or send a message';
-  if (selectedModelIsCloud) { cls = 'cloud'; tip = 'Cloud model'; }
+  if (isLAN(selectedModel)) { cls = 'cloud'; tip = 'Remote chat - ' + lanURL(); }
+  else if (selectedModelIsCloud) { cls = 'cloud'; tip = 'Cloud model'; }
   else if (LM.model === selectedModel) {
     cls = LM.state === 'ready' ? 'ready' : LM.state === 'loading' ? 'loading' : LM.state === 'error' ? 'error' : '';
     tip = { ready: 'Loaded and ready', loading: 'Loading the model…', error: LM.error || 'Could not load the model' }[LM.state] || tip;
@@ -5508,9 +5579,10 @@ function selectModel(v, l) {
     selectedCloudProvider = '';
     selectedCloudModel = '';
   }
-  document.getElementById('model-lbl').textContent = String(l || '').split(' · ')[0]; // cloud labels end with the price
+  document.getElementById('model-lbl').textContent = (isLAN(v) ? 'LAN - ' : '') + String(l || '').split(' · ')[0]; // cloud labels end with the price
   closeAllDD();
   renderModelState();
+  updateWelcomeSuggestions();
   // Load on a user's pick, not on the automatic one at start-up (that would
   // fill the memory even when the app is opened for the studios).
   if (!_autoPicking && isLocalChatModel(v) && document.getElementById('ws-chat')?.classList.contains('on')) ensureModelLoaded(v);
@@ -5750,6 +5822,7 @@ function syncCaps() {
 function renderCapChips() {
   const box = document.getElementById('cap-chips');
   if (!box) return;
+  if (isLAN(selectedModel)) { box.textContent = 'LAN - text chat'; return; }
   const chips = [];
   if (webOn)       chips.push(['web', 'Web', 'toggleWeb()']);
   if (toolsOn)     chips.push(['tools', 'Tools', 'toggleTools()']);
@@ -6254,17 +6327,18 @@ function toggleDD(name) {
     dd.style.left = Math.max(8, Math.min(r.left, window.innerWidth - ddW - 8)) + 'px';
     dd.style.bottom = (window.innerHeight - r.top + 6) + 'px';
     dd.style.top = 'auto';
-    dd.style.maxHeight = Math.max(160, r.top - 12) + 'px';
+    dd.style.maxHeight = Math.max(0, r.top - 14) + 'px';
     dd.style.overflowY = 'auto';
     // If not enough space above, open below
-    if (r.top < 300) {
+    if (r.top < 300 && r.top < window.innerHeight - r.bottom) {
       dd.style.top = (r.bottom + 6) + 'px';
       dd.style.bottom = 'auto';
-      dd.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 12) + 'px';
+      dd.style.maxHeight = Math.max(0, window.innerHeight - r.bottom - 14) + 'px';
     }
     dd.classList.add('open');
   }
 }
+window.addEventListener('resize', closeAllDD);
 function closeAllDD() {
   document.querySelectorAll('.dd-menu').forEach(d => d.classList.remove('open'));
 }
@@ -6658,6 +6732,11 @@ function updateWelcomeSuggestions() {
     sub = 'Ask anything. Everything runs on your computer.';
     sets = [['Search the web',"What are today's top news headlines?"],['Create an image','Draw a cat astronaut, watercolor style'],['Work with a file','Summarize the document I attach'],['Explain simply','Explain how the internet works, in simple terms']];
   }
+  if (domain === 'chat' && isLAN(selectedModel)) {
+    title = 'Remote chat';
+    sub = 'Text chat on ' + lanURL() + ' - no tools or files';
+    sets = [['Explain','Explain how a local network works'],['Write','Write a short story'],['Translate','Translate this into Italian: Hello'],['Plan','Plan a weekend trip']];
+  }
   if (wt) wt.textContent = title;
   if (ws) ws.textContent = sub;
   const ids = [['sugg-text','sugg-text-p'],['sugg-image','sugg-image-p'],['sugg-audio','sugg-audio-p'],['sugg-3d','sugg-3d-p']];
@@ -6681,6 +6760,8 @@ async function doSend() {
   const field = document.getElementById('inp');
   const text = field.value.trim();
   if (!text && !attachments.length) return;
+  if (isLAN(selectedModel) && (attachments.length || appMode === 'agent')) { toast('LAN supports Assistant text chat only.', 'err'); return; }
+  if (isLAN(selectedModel) && (!lanModels.length || !lanURL() || !selectedModel.startsWith(lanPrefix()))) { toast('Reconnect the remote server in Settings.', 'err'); return; }
   if (!selectedModel && !autoSelectModel()) { openOnboarding(); return; }
   ensureNotifyPermission();
 
@@ -6771,6 +6852,7 @@ const TOOL_FAMILIES = ['llama-3.1','llama3.1','llama-3.2','llama3.2','llama-3.3'
 // family list is only the fallback.
 function modelSupportsTools(ref) {
   const r = String(ref || '');
+  if (isLAN(r)) return false;
   if (r.startsWith('cloud:') || r.startsWith('customep:')) return true;
   const m = (installedModels || []).find(x => `${x.type}/${x.name}:${x.tag}` === r || `${x.name}:${x.tag}` === r);
   if (m && typeof m.tools === 'boolean') return m.tools;
@@ -6985,13 +7067,13 @@ async function doChat(text, files, signal) {
       think: thinkOn, // enable chain-of-thought for reasoning models
       tools_enabled: toolsOn, // enable function calling / tool use
       incognito: incognitoOn,
-      messages: [...personalSysMsgs(), ...chatHistory.slice(0, -1)]
+      messages: [...(isLAN(selectedModel) ? [] : personalSysMsgs()), ...chatHistory.slice(0, -1)]
     };
     const ag = buildAgenticPayload();
     if (ag) payload.agentic = ag;
     if (attachPaths.length) payload.input_file = attachPaths[0];
-    if (!selectedModelIsCloud) pollActivity(); // pick up a queued load quickly
-    const r = await fetchRetry('/api/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal});
+    if (!selectedModelIsCloud && !isLAN(selectedModel)) pollActivity(); // pick up a queued load quickly
+    const r = await generateText(payload, signal);
 
     stopWaitHint();
     pulse.remove();
@@ -8852,12 +8934,12 @@ function loadChat(idx) {
   // Restore full chatHistory so LLM gets full context on next message
   chatHistory = (c.messages || []).map(m => ({...m}));
   currentChatId = c.id;
-  if (c.model) {
+  if (isLAN(c.model)) {
+    autoPick(c.model, c.model.split('#').pop());
+  } else if (c.model) {
     const found = installedModels.find(m => `${m.type}/${m.name}:${m.tag}` === c.model);
     if (found) {
-      selectedModel = c.model;
-      const lbl = found.display_name || (found.name + ':' + found.tag);
-      document.getElementById('model-lbl').textContent = lbl;
+      autoPick(c.model, found.display_name || (found.name + ':' + found.tag));
     }
   }
   document.getElementById('welcome').style.display = 'none';
@@ -9181,7 +9263,8 @@ function acctChangePassword() {
       const skip = document.createElement('div');
       skip.id = 'auth-skip';
       skip.style.cssText = 'text-align:center;font-size:11px;color:var(--text3);margin-top:14px';
-      skip.innerHTML = '<a style="cursor:pointer;color:var(--text3)" onclick="authSkip()">Continue without account →</a>';
+      skip.innerHTML = '<button type="button" style="cursor:pointer;color:var(--text2);font:inherit;font-size:13px;border:none;background:none;padding:8px" onclick="authSkip()"></button>';
+      skip.querySelector('button').textContent = t('authSkip');
       card.appendChild(skip);
     }
   }, 100);

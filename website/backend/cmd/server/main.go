@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/vortelio/website/internal/config"
 	fb "github.com/vortelio/website/internal/firebase"
@@ -35,14 +37,15 @@ func main() {
 
 	addr := fmt.Sprintf(":%d", cfg.Port)
 	slog.Info("vortelio website server", "addr", addr)
-	if err := http.ListenAndServe(addr, withCORS(mux)); err != nil {
+	server := http.Server{Addr: addr, Handler: withCORS(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	if err := server.ListenAndServe(); err != nil {
 		slog.Error("server error", "err", err)
 		os.Exit(1)
 	}
 }
 
 // POST /api/checkout
-// Body: {"plan":"pro","email":"...","uid":"...","success_url":"...","cancel_url":"..."}
+// Body: {"plan":"pro","success_url":"...","cancel_url":"..."}
 func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		jsonErr(w, 405, "method not allowed")
@@ -50,8 +53,6 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Plan       string `json:"plan"`
-		Email      string `json:"email"`
-		UID        string `json:"uid"`
 		SuccessURL string `json:"success_url"`
 		CancelURL  string `json:"cancel_url"`
 	}
@@ -59,17 +60,34 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, 400, "invalid request")
 		return
 	}
-	if req.Plan == "" || req.SuccessURL == "" || req.CancelURL == "" {
+	if req.Plan == "" || !validReturnURL(req.SuccessURL) || !validReturnURL(req.CancelURL) {
 		jsonErr(w, 400, "plan, success_url and cancel_url required")
 		return
 	}
 
-	url, err := stripeutil.CreateCheckoutURL(req.Plan, req.Email, req.UID, req.SuccessURL, req.CancelURL)
+	// Verify the caller's Firebase ID token and derive uid/email from it so a
+	// client cannot bind a checkout to someone else's account. The client-sent
+	// uid/email fields are ignored.
+	idToken, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !bearer || idToken == "" {
+		jsonErr(w, 401, "authentication required")
+		return
+	}
+	tok, err := fb.VerifyToken(r.Context(), idToken)
+	if err != nil {
+		slog.Warn("checkout: invalid id token", "err", err)
+		jsonErr(w, 401, "invalid or expired session")
+		return
+	}
+	email, _ := tok.Claims["email"].(string)
+
+	url, err := stripeutil.CreateCheckoutURL(r.Context(), req.Plan, email, tok.UID, req.SuccessURL, req.CancelURL)
 	if err != nil {
 		slog.Error("checkout error", "err", err)
 		jsonErr(w, 502, "checkout error")
 		return
 	}
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"url": url})
 }
 
@@ -79,11 +97,36 @@ func jsonErr(w http.ResponseWriter, code int, msg string) {
 	json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
+// allowedOrigin returns true for the vortelio.app site (incl. subdomains) and
+// localhost dev origins. It parses the host instead of substring-matching so
+// that lookalike domains such as "vortelio.app.attacker.com" are rejected.
+func validReturnURL(raw string) bool {
+	u, err := neturl.Parse(raw)
+	return err == nil && u.User == nil && allowedOrigin(u.Scheme+"://"+u.Host)
+}
+
+func allowedOrigin(origin string) bool {
+	if origin == "" {
+		return false
+	}
+	u, err := neturl.Parse(origin)
+	if err != nil {
+		return false
+	}
+	if u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return false
+	}
+	host := u.Hostname()
+	return host == "localhost" || host == "127.0.0.1" || (u.Scheme == "https" && (host == "vortelio.app" || strings.HasSuffix(host, ".vortelio.app")))
+}
+
 func withCORS(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin != "" && (strings.Contains(origin, "vortelio.app") || strings.Contains(origin, "localhost")) {
+		w.Header().Add("Vary", "Origin")
+		if allowedOrigin(origin) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")

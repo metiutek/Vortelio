@@ -32,7 +32,10 @@ func (c *SetupCommand) Run(args []string) error {
 	// ── Step 1: llama.cpp (installed, and kept up to date) ───
 	fmt.Print("1. Checking llama.cpp... ")
 	st := vrt.CheckLlama()
+	var installErr error
 	switch {
+	case st.Installed && st.CheckError != "" && !force:
+		fmt.Printf("build %d installed, update check failed: %s\n", st.Build, st.CheckError)
 	case st.Installed && !st.UpdateAvailable && !force:
 		fmt.Printf("✅  build %d (%s)\n", st.Build, st.Path)
 	case st.Installed && !st.Managed && !force:
@@ -50,6 +53,7 @@ func (c *SetupCommand) Run(args []string) error {
 		if build, err := vrt.InstallLlamaCpp(nil, vrt.CLIProgress()); err != nil {
 			fmt.Printf("\n   ⚠️   Download failed: %v\n", err)
 			fmt.Println("   Install manually from: https://github.com/ggml-org/llama.cpp/releases")
+			installErr = fmt.Errorf("llama.cpp installation failed: %w", err)
 		} else {
 			fmt.Printf("\n   ✅  llama.cpp build %d installed in %s\n", build, vrt.LlamaDir())
 		}
@@ -100,6 +104,9 @@ func (c *SetupCommand) Run(args []string) error {
 
 	fmt.Println()
 	fmt.Println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+	if installErr != nil {
+		return installErr
+	}
 	fmt.Println("✅  Setup complete! Open a new terminal and try:")
 	fmt.Println()
 	fmt.Println("   vortelio pull llm/mistral:7b")

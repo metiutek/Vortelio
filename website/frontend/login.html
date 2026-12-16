@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign in — Vortelio</title>
   <link rel="stylesheet" href="css/style.css">
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <style>
     body { display: flex; flex-direction: column; min-height: 100vh; background: var(--bg2); }
     .auth-wrap {
@@ -16,7 +16,7 @@
     .auth-card {
       width: 100%; max-width: 390px;
       background: var(--bg); border: 1px solid var(--border);
-      border-radius: 16px; padding: 40px;
+      border-radius: 16px; padding: clamp(18px, 6vw, 40px);
       display: flex; flex-direction: column; gap: 18px;
       box-shadow: 0 4px 24px rgba(0,0,0,.07);
     }
@@ -24,6 +24,7 @@
     .auth-card h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em; }
     .auth-card .sub { font-size: 14px; color: var(--text2); margin-top: -8px; }
     .tabs { display: flex; background: var(--bg2); border-radius: var(--radius-sm); padding: 3px; gap: 3px; }
+    .tab, .forgot { border: none; background: transparent; font-family: inherit; }
     .tab {
       flex: 1; padding: 8px; text-align: center; font-size: 14px; font-weight: 500;
       cursor: pointer; color: var(--text2); border-radius: 5px; transition: background .12s, color .12s;
@@ -80,8 +81,8 @@
     </div>
 
     <div class="tabs">
-      <div class="tab on" id="tab-in" onclick="switchTab('in')">Sign in</div>
-      <div class="tab"    id="tab-up" onclick="switchTab('up')">Create account</div>
+      <button type="button" class="tab on" id="tab-in" onclick="switchTab('in')">Sign in</button>
+      <button type="button" class="tab"    id="tab-up" onclick="switchTab('up')">Create account</button>
     </div>
 
     <button class="google-btn" onclick="googleSignIn()">
@@ -101,10 +102,10 @@
       <label for="password">Password</label>
       <input class="inp" id="password" type="password" placeholder="••••••••" autocomplete="current-password"
         onkeydown="if(event.key==='Enter')submit()">
-      <span class="forgot" id="forgot-link" onclick="forgotPassword()">Forgot password?</span>
+      <button type="button" class="forgot" id="forgot-link" onclick="forgotPassword()">Forgot password?</button>
     </div>
 
-    <div class="err" id="err"></div>
+    <div class="err" id="err" role="alert"></div>
 
     <button class="btn primary" style="width:100%;padding:12px" onclick="submit()" id="submit-btn">Sign in</button>
 
@@ -114,7 +115,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <script src="js/main.js"></script>
 <script>
 let mode = 'in';
@@ -126,18 +127,20 @@ function switchTab(m) {
   document.getElementById('submit-btn').textContent = m === 'in' ? 'Sign in' : 'Create account';
   document.getElementById('forgot-link').style.display = m === 'in' ? '' : 'none';
   document.querySelector('h1').textContent = m === 'in' ? 'Welcome back' : 'Create account';
-  document.getElementById('err').textContent = '';
+  document.getElementById('password').autocomplete = m === 'in' ? 'current-password' : 'new-password';
+  if (!document.getElementById('submit-btn').disabled) setErr('');
 }
 
 function setErr(msg) { document.getElementById('err').textContent = msg; }
 
 async function googleSignIn() {
   const provider = new firebase.auth.GoogleAuthProvider();
-  try { await firebase.auth().signInWithPopup(provider); redirect(); }
+  try { await firebase.auth().signInWithPopup(provider); }
   catch(e) { setErr(e.message); }
 }
 
 async function submit() {
+  if (document.getElementById('submit-btn').disabled) return;
   const email    = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
   if (!email || !password) { setErr('Email and password required.'); return; }
@@ -147,7 +150,6 @@ async function submit() {
   try {
     if (mode === 'in') await firebase.auth().signInWithEmailAndPassword(email, password);
     else               await firebase.auth().createUserWithEmailAndPassword(email, password);
-    redirect();
   } catch(e) {
     setErr(e.message);
     btn.disabled = false; btn.textContent = mode === 'in' ? 'Sign in' : 'Create account';
@@ -166,12 +168,11 @@ async function forgotPassword() {
 function redirect() {
   const back = sessionStorage.getItem('loginRedirect') || 'index.html';
   sessionStorage.removeItem('loginRedirect');
-  window.location.href = back;
+  let target;
+  try { target = new URL(back, location.href); } catch {}
+  location.replace(target?.origin === location.origin && target.protocol === location.protocol ? target.href : 'index.html');
 }
 
-firebase.auth().onAuthStateChanged(user => {
-  if (user) { checkPendingPlan(); redirect(); }
-});
 </script>
 </body>
 </html>

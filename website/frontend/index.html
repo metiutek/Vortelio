@@ -9,6 +9,8 @@
   <meta property="og:description" content="Run open-source AI on your hardware. Private, fast, free." />
   <meta property="og:type" content="website" />
   <link rel="stylesheet" href="css/style.css" />
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 </head>
 <body>
 
@@ -26,7 +28,8 @@
     <a href="https://github.com/metiutek/Vortelio" target="_blank">GitHub</a>
   </div>
   <div class="nav-cta">
-    <a href="login.html" class="btn">Sign in</a>
+    <a href="login.html" class="btn" id="nav-login">Sign in</a>
+    <a href="login.html" class="btn" id="nav-account" style="display:none"></a>
   </div>
 </nav>
 
@@ -34,7 +37,7 @@
 <div class="hero-wrap">
   <div class="hero-inner">
     <h1>Run AI on<br><span class="grad">your own machine</span></h1>
-    <p>Open-source local AI platform. Chat, summarize, generate images — no cloud, no subscriptions, fully private.</p>
+    <p>Open-source local AI platform. Chat, summarize, generate images — free on your hardware, with optional cloud plans.</p>
 
     <!-- Install block -->
     <div class="install-block" id="install">
@@ -104,23 +107,23 @@
       <div class="plan-desc">Local models only.<br>Unlimited, forever.</div>
       <div class="plan-cta"><a href="#install" class="btn">Get started</a></div>
     </div>
-    <div class="plan-col highlight">
+    <div class="plan-col highlight" data-plan="pro">
       <div class="plan-name">Pro</div>
       <div class="plan-price">€9.99 <span>/ mo</span></div>
       <div class="plan-desc">Claude Sonnet, GPT-4o, Gemini 1.5 Pro + local.</div>
-      <div class="plan-cta"><a href="login.html" class="btn primary" onclick="upgrade('pro')">Upgrade</a></div>
+      <div class="plan-cta"><button type="button" class="btn primary upgrade-btn" onclick="upgrade('pro')">Upgrade →</button></div>
     </div>
-    <div class="plan-col">
+    <div class="plan-col" data-plan="business">
       <div class="plan-name">Business</div>
       <div class="plan-price">€20 <span>/ mo</span></div>
       <div class="plan-desc">Opus, o3, Grok + higher limits.</div>
-      <div class="plan-cta"><a href="login.html" class="btn" onclick="upgrade('business')">Upgrade</a></div>
+      <div class="plan-cta"><button type="button" class="btn upgrade-btn" onclick="upgrade('business')">Upgrade →</button></div>
     </div>
-    <div class="plan-col">
+    <div class="plan-col" data-plan="enterprise">
       <div class="plan-name">Enterprise</div>
       <div class="plan-price">€150 <span>/ mo</span></div>
       <div class="plan-desc">Max limits, all frontier models, priority support.</div>
-      <div class="plan-cta"><a href="login.html" class="btn" onclick="upgrade('enterprise')">Upgrade</a></div>
+      <div class="plan-cta"><button type="button" class="btn upgrade-btn" onclick="upgrade('enterprise')">Upgrade →</button></div>
     </div>
   </div>
   <p style="font-size:13px;color:var(--text3);">Local models are always free and open-source. Plans add cloud model access only.</p>
@@ -130,14 +133,15 @@
   <span>© 2025 Vortelio</span>
   <div class="footer-links">
     <a href="https://github.com/metiutek/Vortelio" target="_blank">GitHub</a>
-    <a href="https://github.com/metiutek/Vortelio/blob/main/LICENSE" target="_blank">License (AGPL-3.0)</a>
+    <a href="https://github.com/metiutek/Vortelio/blob/main/LICENSE" target="_blank">License (Apache-2.0)</a>
+    <a href="terms.html">Terms</a>
+    <a href="privacy.html">Privacy</a>
     <a href="login.html">Sign in</a>
   </div>
 </footer>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
-<script type="module" src="js/main.js"></script>
 <script>
 function switchTab(id) {
   document.querySelectorAll('.install-tab').forEach((t, i) => {
@@ -146,16 +150,24 @@ function switchTab(id) {
     document.getElementById('cmd-' + ids[i]).classList.toggle('active', ids[i] === id);
   });
 }
-function copyCmd(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
+async function copyCmd(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text);
     const orig = btn.textContent;
     btn.textContent = 'Copied!';
     setTimeout(() => btn.textContent = orig, 1800);
-  });
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(btn.previousElementSibling);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    toast('Command selected. Copy it using your browser menu.');
+  }
 }
-function upgrade(plan) {
-  localStorage.setItem('pendingPlan', plan);
-}
+// upgrade() lives in main.js so the auth + Stripe checkout flow is shared
+// across pages; do not redefine it here.
 </script>
+<script src="js/main.js"></script>
 </body>
 </html>

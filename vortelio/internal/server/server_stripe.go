@@ -6,6 +6,8 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/stripe/stripe-go/v76"
 	"github.com/stripe/stripe-go/v76/webhook"
@@ -13,6 +15,11 @@ import (
 	fb "github.com/vortelio/vortelio/internal/firebase"
 	stripeutil "github.com/vortelio/vortelio/internal/stripe"
 )
+
+func checkoutReturnURL(raw, host string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.User == nil && u.Host != "" && strings.EqualFold(u.Host, host) && (u.Scheme == "http" || u.Scheme == "https")
+}
 
 // POST /api/stripe/checkout
 // Body: {"plan": "pro"|"business"|"enterprise", "success_url": "...", "cancel_url": "..."}
@@ -53,7 +60,7 @@ func handleStripeCheckout(w http.ResponseWriter, r *http.Request) {
 		respond(w, 400, map[string]string{"error": fmt.Sprintf("unknown plan %q", req.Plan)})
 		return
 	}
-	if req.SuccessURL == "" || req.CancelURL == "" {
+	if !checkoutReturnURL(req.SuccessURL, r.Host) || !checkoutReturnURL(req.CancelURL, r.Host) {
 		respond(w, 400, map[string]string{"error": "success_url and cancel_url required"})
 		return
 	}
@@ -64,7 +71,7 @@ func handleStripeCheckout(w http.ResponseWriter, r *http.Request) {
 		email = profile.Email
 	}
 
-	url, err := stripeutil.CreateCheckoutSession(priceID, email, req.SuccessURL, req.CancelURL)
+	url, err := stripeutil.CreateCheckoutSession(r.Context(), uid, priceID, email, req.SuccessURL, req.CancelURL)
 	if err != nil {
 		slog.Error("stripe checkout error", "uid", uid, "plan", req.Plan, "err", err)
 		respond(w, 502, map[string]string{"error": "payment error"})
@@ -83,12 +90,12 @@ func handleStripeWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	webhookSecret := config.Get().StripeWebhookSec
-	if webhookSecret == "" {
+	if !fb.Enabled() || webhookSecret == "" {
 		respond(w, 503, map[string]string{"error": "webhook not configured"})
 		return
 	}
 
-	payload, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	payload, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
 		respond(w, 400, map[string]string{"error": "read error"})
 		return
@@ -101,55 +108,54 @@ func handleStripeWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if event.Data == nil || event.ID == "" {
+		http.Error(w, "invalid event", 400)
+		return
+	}
 	switch event.Type {
-	case "customer.subscription.created", "customer.subscription.updated":
-		handleSubscriptionChange(r, event, false)
-	case "customer.subscription.deleted":
-		handleSubscriptionChange(r, event, true)
+	case "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted":
+		if err := handleSubscriptionChange(r, event, event.Type == "customer.subscription.deleted"); err != nil {
+			slog.Error("subscription update failed", "err", err)
+			http.Error(w, "subscription update failed", 500)
+			return
+		}
 	}
 
 	respond(w, 200, map[string]string{"status": "ok"})
 }
 
-func handleSubscriptionChange(r *http.Request, event stripe.Event, cancelled bool) {
+func handleSubscriptionChange(r *http.Request, event stripe.Event, cancelled bool) error {
 	var sub stripe.Subscription
 	if err := json.Unmarshal(event.Data.Raw, &sub); err != nil {
-		slog.Error("stripe webhook unmarshal", "err", err)
-		return
+		return err
 	}
-
-	// Find matching UID via customer email stored in metadata or customer object
-	// We store uid in subscription metadata at checkout time — check there first.
 	uid := sub.Metadata["uid"]
 	if uid == "" {
-		// Fallback: find by customer email (less reliable but acceptable)
-		slog.Warn("stripe webhook: no uid in metadata", "subscription", sub.ID)
-		return
+		return nil
 	}
-
-	if cancelled || sub.Status == stripe.SubscriptionStatusCanceled ||
-		sub.Status == stripe.SubscriptionStatusUnpaid {
-		if err := fb.UpdateUserPlan(r.Context(), uid, "free"); err != nil {
-			slog.Error("stripe webhook: downgrade failed", "uid", uid, "err", err)
-		}
-		return
+	if cancelled || sub.Status == stripe.SubscriptionStatusCanceled || sub.Status == stripe.SubscriptionStatusUnpaid || sub.Status == stripe.SubscriptionStatusPaused {
+		return fb.UpdateUserPlan(r.Context(), uid, "free")
 	}
-
-	// Determine plan from price ID
+	if sub.Status != stripe.SubscriptionStatusActive && sub.Status != stripe.SubscriptionStatusTrialing {
+		return nil
+	}
 	plan := planFromPriceID(sub)
 	if plan == "" {
-		slog.Warn("stripe webhook: unknown price ID", "subscription", sub.ID)
-		return
+		slog.Warn("unknown subscription price", "sub", sub.ID)
+		return nil
 	}
-
-	if err := fb.UpdateUserPlan(r.Context(), uid, plan); err != nil {
-		slog.Error("stripe webhook: upgrade failed", "uid", uid, "plan", plan, "err", err)
-	}
+	return fb.UpdateUserPlan(r.Context(), uid, plan)
 }
 
 func planFromPriceID(sub stripe.Subscription) string {
 	cfg := config.Get()
+	if sub.Items == nil {
+		return ""
+	}
 	for _, item := range sub.Items.Data {
+		if item == nil || item.Price == nil || item.Price.ID == "" {
+			continue
+		}
 		pid := item.Price.ID
 		switch pid {
 		case cfg.StripePricePro:

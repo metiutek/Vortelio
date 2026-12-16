@@ -53,6 +53,9 @@ func (r *rootCommand) run(args []string) error {
 		return nil
 	}
 	name := args[0]
+	if name == "remote" {
+		return remoteCommand(args[1:])
+	}
 	if name == "--help" || name == "-h" || name == "help" {
 		r.printHelp()
 		return nil
@@ -81,8 +84,7 @@ func (r *rootCommand) run(args []string) error {
 			}
 		}
 	}
-	fmt.Fprintf(os.Stderr, "❌  Unknown command: %q\n\nUse 'vortelio help' for the list of commands.\n", name)
-	return nil
+	return fmt.Errorf("unknown command %q. Use vortelio help", name)
 }
 
 func (r *rootCommand) printHelp() {
@@ -101,6 +103,8 @@ func (r *rootCommand) printHelp() {
 	fmt.Println("  vortelio gui                            Open the Web UI in the browser")
 	fmt.Println("  vortelio install-app                    Add Vortelio to the OS search (Start Menu/Spotlight)")
 	fmt.Println("  vortelio serve         [--port N]       Start server (default port 11500)")
+	fmt.Println("  vortelio serve         --remote         Share chat models (VORTELIO_SERVER_KEY)")
+	fmt.Println("  vortelio remote        --help           Connect, list models or chat on a LAN server")
 	fmt.Println("  vortelio serve         --bg             Start server in background")
 	fmt.Println("  vortelio stop          [--port N]       Stop background server")
 	fmt.Println("  vortelio quantize      <model>          Quantize a model")
@@ -119,6 +123,7 @@ func (r *rootCommand) printHelp() {
 	fmt.Println()
 	fmt.Println("  Menu options:")
 	fmt.Println("    Chat with a model   — streaming chat with any installed model")
+	fmt.Println("    Remote server         Connect to another PC and chat")
 	fmt.Println("    Download a model    — pull from HuggingFace")
 	fmt.Println("    Cloud Models        — use OpenAI/Anthropic/Gemini/Groq/Mistral/etc.")
 	fmt.Println("    AI Agents           — install/start/stop OpenClaw, Open Code, Open WebUI, Flowise")

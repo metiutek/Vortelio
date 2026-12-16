@@ -84,8 +84,11 @@ func handleModelLoad(w http.ResponseWriter, r *http.Request) {
 	if req.ForceCPU {
 		hw = cpuOnly(hw)
 	}
+	loadChatModel(w, m, hw, req.KeepAlive, req.ContextSize)
+}
+func loadChatModel(w http.ResponseWriter, m *hub.Model, hw *runtime.Hardware, keepAlive json.RawMessage, contextSize int) {
 	start := time.Now()
-	if _, err := runtime.GlobalModelManager.GetOrLoadWithContext(m, hw, parseKeepAlive(req.KeepAlive), req.ContextSize); err != nil {
+	if _, err := runtime.GlobalModelManager.GetOrLoadWithContext(m, hw, parseKeepAlive(keepAlive), contextSize); err != nil {
 		if errors.Is(err, runtime.ErrLoadAborted) {
 			respond(w, 200, map[string]any{"status": "cancelled", "models": loadedChatModels()})
 			return

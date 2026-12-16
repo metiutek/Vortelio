@@ -64,6 +64,7 @@ func runInteractiveMenu() error {
 		}
 		actions := []menuAction{
 			{"Chat with a model", handleChatta},
+			{"Remote server (LAN)", func() error { return remoteCommand([]string{"connect"}) }},
 			{"🧑‍💻 Code agent (terminal)", func() error { return commands.NewCodeCommand().Run(nil) }},
 			{"Download a model", handleScarica},
 			{"Cloud Models", handleModelloCloud},
@@ -85,7 +86,12 @@ func runInteractiveMenu() error {
 		}
 		actions = append(actions,
 			menuAction{"Open Web UI", func() error { return reExec("gui") }},
-			menuAction{"Show commands", func() error { return reExec("help") }},
+			menuAction{"Show commands", func() error {
+				newRootCommand().printHelp()
+				fmt.Print("Press Enter to return...")
+				readLineSimple()
+				return nil
+			}},
 		)
 		items := make([]string, len(actions))
 		for i, action := range actions {
@@ -94,10 +100,10 @@ func runInteractiveMenu() error {
 		sel := selectMenu("Vortelio", items)
 		switch sel {
 		case -1:
-			os.Exit(0)
+			return nil
 		default:
 			if err := actions[sel].run(); err != nil {
-				return err
+				waitKey(err.Error())
 			}
 		}
 	}
@@ -292,16 +298,23 @@ func handleAdvancedTools() error {
 func apiCall(method, endpoint string, payload interface{}) (map[string]interface{}, error) {
 	port := fmt.Sprintf("%d", config.Get().Port)
 	url := fmt.Sprintf("http://localhost:%s%s", port, endpoint)
-	var resp *http.Response
-	var err error
+	var body bytes.Buffer
 	if payload != nil {
-		body, _ := json.Marshal(payload)
-		req, _ := http.NewRequest(method, url, bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		resp, err = http.DefaultClient.Do(req)
-	} else {
-		resp, err = http.Get(url)
+		if err := json.NewEncoder(&body).Encode(payload); err != nil {
+			return nil, err
+		}
 	}
+	req, err := http.NewRequest(method, url, &body)
+	if err != nil {
+		return nil, err
+	}
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if key := config.Get().APIKey; key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Minute}).Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -894,36 +907,74 @@ func selectMenu(title string, items []string) int {
 	}
 	defer term.Restore(fd, old)
 
+	if len(items) == 0 {
+		return -1
+	}
 	sel := 0
-	menuDrawFull(title, items, sel)
-
-	buf := make([]byte, 4)
+	draw := func() {
+		width, height, err := term.GetSize(int(os.Stdout.Fd()))
+		if err != nil || width < 12 || height < 7 {
+			width, height = 80, 24
+		}
+		start, end := menuWindow(len(items), sel, height)
+		visible := make([]string, end-start)
+		for i, item := range items[start:end] {
+			visible[i] = truncRunes(strings.ReplaceAll(terminalText(item), "\n", " "), width-9)
+		}
+		menuDrawFull(truncRunes(title, width-6), visible, sel-start)
+	}
+	draw()
+	buf := make([]byte, 64)
 	for {
 		n, _ := os.Stdin.Read(buf)
 		if n == 0 {
-			break
-		}
-		b := buf[:n]
-		switch {
-		case b[0] == 27 && n == 1, b[0] == 3: // esc / ctrl-c
-			fmt.Print("\033[H\033[2J")
 			return -1
-		case n >= 3 && b[0] == 27 && b[1] == '[' && b[2] == 'A': // up
-			if sel > 0 {
-				sel--
-				menuDrawItems(items, sel)
+		}
+		for i := 0; i < n; i++ {
+			key := buf[i]
+			if key == 27 && i+2 < n && (buf[i+1] == '[' || buf[i+1] == 'O') {
+				i += 2
+				switch buf[i] {
+				case 'A':
+					key = 'k'
+				case 'B':
+					key = 'j'
+				case 'H':
+					key = 'g'
+				case 'F':
+					key = 'G'
+				default:
+					continue
+				}
 			}
-		case n >= 3 && b[0] == 27 && b[1] == '[' && b[2] == 'B': // down
-			if sel < len(items)-1 {
-				sel++
-				menuDrawItems(items, sel)
+			prev := sel
+			switch key {
+			case 27, 3, 'q':
+				fmt.Print("\033[H\033[2J")
+				return -1
+			case 13, 10:
+				fmt.Print("\033[H\033[2J")
+				return sel
+			case 'k':
+				sel = max(0, sel-1)
+			case 'j':
+				sel = min(len(items)-1, sel+1)
+			case 'g':
+				sel = 0
+			case 'G':
+				sel = len(items) - 1
 			}
-		case b[0] == 13 || b[0] == 10: // enter
-			fmt.Print("\033[H\033[2J")
-			return sel
+			if prev != sel {
+				draw()
+			}
 		}
 	}
-	return -1
+}
+
+func menuWindow(count, sel, height int) (int, int) {
+	rows := min(count, max(1, height-6))
+	start := max(0, min(sel-rows/2, count-rows))
+	return start, start + rows
 }
 
 // The menu is drawn while the terminal is in raw mode. On Unix raw mode turns
@@ -945,24 +996,6 @@ func menuDrawFull(title string, items []string, sel int) {
 	fmt.Print("  \033[2m↑/↓  enter  esc\033[0m")
 }
 
-// menuDrawItems updates only the items in-place (no full-screen clear).
-// It moves up len(items)+1 lines (items + final blank line), rewrites everything
-// up to the hint line, and leaves the cursor where it was.
-func menuDrawItems(items []string, sel int) {
-	fmt.Printf("\033[%dA\r", len(items)+1)
-	for i, item := range items {
-		fmt.Print("\033[2K")
-		if i == sel {
-			fmt.Printf("  \033[1m> %s\033[0m\r\n", item)
-		} else {
-			fmt.Printf("    %s\r\n", item)
-		}
-	}
-	fmt.Print("\033[2K\r\n\033[2K  \033[2m↑/↓  enter  esc\033[0m")
-}
-
-// ─── reExec ──────────────────────────────────────────────────────────────────
-
 func reExec(args ...string) error {
 	exe, err := os.Executable()
 	if err != nil {
@@ -979,7 +1012,7 @@ func reExec(args ...string) error {
 		return err
 	}
 	if !s.Success() {
-		os.Exit(s.ExitCode())
+		return fmt.Errorf("command failed with exit code %d", s.ExitCode())
 	}
 	return nil
 }

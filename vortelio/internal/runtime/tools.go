@@ -358,10 +358,10 @@ func toolRunCode(argsJSON string) (string, error) {
 	}
 	out, err := RunCodeSnippet(a.Language, a.Code)
 	if err != nil {
-		return fmt.Sprintf("Errore: %v\n%s", err, out), nil
+		return fmt.Sprintf("Error: %v\n%s", err, out), nil
 	}
 	if strings.TrimSpace(out) == "" {
-		out = "(nessun output)"
+		out = "(no output)"
 	}
 	return out, nil
 }
@@ -387,7 +387,7 @@ func toolFetchURL(argsJSON string) (string, error) {
 		return "", fmt.Errorf("could not fetch or page was empty")
 	}
 	if len(text) > 8000 {
-		text = text[:8000] + "\n…[contenuto troncato]"
+		text = text[:8000] + "\n…[content truncated]"
 	}
 	out := map[string]interface{}{"url": u, "content": text}
 	b, _ := json.Marshal(out)

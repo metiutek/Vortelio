@@ -36,13 +36,8 @@ func handleGenerate(w http.ResponseWriter, r *http.Request) {
 		req.Steps = 20
 	}
 
-	ref, err := hub.ParseModelRef(req.Model)
-	if err != nil {
-		jsonError(w, 400, err.Error())
-		return
-	}
-	store := hub.NewModelStore()
-	model, err := store.Resolve(ref)
+	// Ollama clients send bare names ("mistral:7b"), the UI sends "llm/mistral:7b".
+	model, err := resolveModel(req.Model)
 	if err != nil {
 		jsonError(w, 404, fmt.Sprintf("model %q not found. Download it first with vortelio pull", req.Model))
 		return
@@ -186,6 +181,23 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 	}
 
 	llmOpts := ollamaOptions(req.Options)
+	if req.ContextSize <= 0 {
+		req.ContextSize = llmOpts.NumCtx
+	}
+
+	// Without a prompt Ollama only loads (or, with keep_alive 0, unloads) the model.
+	if req.Prompt == "" && len(req.Messages) == 0 && len(req.Images) == 0 {
+		reason, ka := "load", parseKeepAlive(req.KeepAlive)
+		if ka == unloadSoon {
+			reason = "unload"
+			runtime.GlobalModelManager.Unload(model)
+		} else if _, err := runtime.GlobalModelManager.GetOrLoadWithContext(model, hw, ka, req.ContextSize); err != nil {
+			jsonError(w, 500, err.Error())
+			return
+		}
+		respond(w, 200, emptyReply(model, reason, false))
+		return
+	}
 
 	// Determine streaming mode: default true for /api/generate
 	streaming := req.Stream == nil || *req.Stream
@@ -276,7 +288,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 	// (leaving a note) so small models don't overflow near saturation.
 	ctxBudget := req.ContextSize
 	if ctxBudget <= 0 {
-		ctxBudget = 4096
+		ctxBudget = 8192 // what the model is loaded with by default
 	}
 	messages = compactMessages(messages, systemPrompt, req.Prompt, ctxBudget)
 
@@ -287,7 +299,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 		Messages:     messages,
 		Images:       req.Images,
 		Raw:          req.Raw,
-		Think:        req.Think,
+		Think:        bool(req.Think),
 		ToolsEnabled: toolsOn,
 		Options:      llmOpts,
 		Format:       formatStr,
@@ -332,6 +344,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 
 	// Build the composite tool provider for agentic requests.
 	if req.Agentic != nil {
+		req.Agentic.Ctx = r.Context()
 		sopts.ToolProvider = buildAgenticProvider(req.Agentic, toolEmitter)
 	}
 
@@ -367,7 +380,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 		}
 		obj := map[string]interface{}{
 			"model": modelID, "created_at": time.Now().UTC().Format(time.RFC3339Nano),
-			"response": response.String(), "done": true, "done_reason": "stop",
+			"response": response.String(), "done": true, "done_reason": doneReason(&stats),
 			"context": newCtx,
 		}
 		addGenStats(obj, &stats, loadDur, reqStart)
@@ -408,7 +421,7 @@ func handleGenerateLLM(w http.ResponseWriter, r *http.Request, model *hub.Model,
 	}
 	doneObj := map[string]interface{}{
 		"model": modelID, "created_at": time.Now().UTC().Format(time.RFC3339Nano),
-		"response": "", "done": true, "done_reason": "stop",
+		"response": "", "done": true, "done_reason": doneReason(&stats),
 		"context": newCtx,
 	}
 	addGenStats(doneObj, &stats, loadDur, reqStart)
@@ -445,6 +458,7 @@ func handleGenerateMedia(w http.ResponseWriter, r *http.Request, model *hub.Mode
 		}
 		tmp.Close()
 		opts.OutputFile = tmp.Name()
+		defer os.Remove(tmp.Name()) // the result is saved to the output folder
 	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -597,7 +611,13 @@ func saveContext(prevCtx []int, prompt, response string, existingMsgs []map[stri
 	key := contextToKey(newCtx)
 
 	contextSessions.mu.Lock()
+	// Keep the most recent sessions only: every reply creates one.
 	contextSessions.data[key] = history
+	contextSessions.order = append(contextSessions.order, key)
+	for len(contextSessions.order) > maxContextSessions {
+		delete(contextSessions.data, contextSessions.order[0])
+		contextSessions.order = contextSessions.order[1:]
+	}
 	contextSessions.mu.Unlock()
 
 	return newCtx

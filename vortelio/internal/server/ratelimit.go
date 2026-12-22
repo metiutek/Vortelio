@@ -1,6 +1,7 @@
 package server
 
 import (
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -68,25 +69,24 @@ func (tb *tokenBucket) allow(ip string) bool {
 
 // rate limiters globali
 var (
-	generateLimiter = newTokenBucket(2, 5)  // 2 req/s, burst 5
-	pullLimiter     = newTokenBucket(1, 3)  // 1 req/s, burst 3
-	authLimiter     = newTokenBucket(5, 10) // 5 req/s, burst 10 — covers auth verify flood
+	generateLimiter = newTokenBucket(2, 5) // 2 req/s, burst 5
+	pullLimiter     = newTokenBucket(1, 3) // 1 req/s, burst 3
 )
 
 func withRateLimit(tb *tokenBucket, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip := r.RemoteAddr
-		// Strip port if present
-		if i := len(ip) - 1; i >= 0 {
-			for i >= 0 && ip[i] != ':' {
-				i--
-			}
-			if i > 0 {
-				ip = ip[:i]
-			}
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
+		// Programs on this computer (scripts, editors, agents) send bursts and
+		// share the machine with the server: limiting them only breaks them.
+		if p := net.ParseIP(ip); p != nil && p.IsLoopback() {
+			h(w, r)
+			return
 		}
 		if !tb.allow(ip) {
-			jsonError(w, http.StatusTooManyRequests, "rate limit exceeded — riprova tra qualche secondo")
+			jsonError(w, http.StatusTooManyRequests, "too many requests — try again in a few seconds")
 			return
 		}
 		h(w, r)

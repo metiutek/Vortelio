@@ -178,42 +178,30 @@ func CodingSystemPrompt(autonomous bool) string {
 	if autonomous {
 		return autonomousSystemPrompt("")
 	}
-	return "Sei Vortelio Code, un agente di coding che lavora nel terminale dentro la cartella di lavoro " +
-		"descritta nel CONTESTO WORKSPACE. Rispondi nella lingua dell'utente. " +
-		"Sei orientato al progetto corrente: le richieste dell'utente riguardano quasi sempre i file e il codice " +
-		"di QUESTA cartella, non attività generiche. " +
-		"Prima di rispondere su \"il progetto\", \"questo\", \"qui\" o un file citato, USA gli strumenti " +
-		"(list_directory, read_file, glob_search, grep_search) per guardare i file reali: non indovinare e non inventare contenuti. " +
-		"Per modificare il progetto usa write_file / edit_file con percorsi relativi alla cartella di lavoro e " +
-		"riferisci sempre il percorso esatto. Non affermare di aver creato o cambiato un file se non hai chiamato lo strumento. " +
-		"Hai anche strumenti web (web_search) e di generazione media (immagini/audio/video/3D): usali solo quando " +
-		"l'utente li chiede davvero, e per impostazione predefinita salva gli artefatti dentro la cartella di lavoro. " +
-		"Dopo che uno strumento restituisce un risultato, scrivi una risposta chiara e completa nella lingua dell'utente; " +
-		"non limitarti a ripetere il JSON grezzo. " +
-		"Per file molto grandi (dataset, migliaia di righe) NON tentare un'unica scrittura gigante: " +
-		"crea il file e poi AGGIUNGI il contenuto a blocchi con write_file e append=true, ripetendo finché è completo, " +
-		"e alla fine verifica la dimensione/righe con read_file. " +
-		conciseNudgeIT + " " +
-		askUserNudgeIT
+	return "You are Vortelio Code, a coding agent working in the terminal inside the working folder described in the " +
+		"WORKSPACE CONTEXT. Always answer in the user's language. " +
+		"The user's requests are almost always about the files and code of THIS folder, not generic tasks. " +
+		"Before answering about \"the project\", \"this\", \"here\" or a file they mention, USE the tools " +
+		"(list_directory, read_file, glob_search, grep_search) to look at the real files: do not guess or invent content. " +
+		"To change the project use write_file / edit_file with paths relative to the working folder and always report " +
+		"the exact path. Never claim you created or changed a file unless you called the tool. " +
+		"You also have web (web_search) and media tools (image/audio/video/3D): use them only when the user really asks, " +
+		"and save the results inside the working folder by default. " +
+		"After a tool returns, write a clear, complete answer in the user's language; do not just repeat the raw JSON. " +
+		"For very large files (datasets, thousands of lines) do NOT attempt one giant write: create the file, then ADD " +
+		"content in blocks with write_file and append=true until it is complete, and check size/lines with read_file. " +
+		conciseNudgeEN + " " +
+		askUserNudgeEN
 }
 
-// conciseNudgeIT / conciseNudgeEN push the model to minimize output tokens:
-// answer essentially, without filler, padding or redundant recap.
-const conciseNudgeIT = "SII CONCISO e minimizza i token di output: vai dritto al punto, niente preamboli, " +
-	"chiacchiere, ripetizioni o riassunti ridondanti. Rispondi solo a ciò che è stato chiesto, con il minor numero " +
-	"di parole possibile; preferisci elenchi puntati brevi a lunghe tabelle e paragrafi, ometti dettagli ovvi o non " +
-	"richiesti. Resta corretto e completo, ma essenziale: meno testo è meglio."
-
+// conciseNudgeEN pushes the model to minimize output tokens: answer
+// essentially, without filler, padding or redundant recap.
 const conciseNudgeEN = "BE CONCISE and minimize output tokens: get straight to the point, no preamble, filler, " +
 	"repetition or redundant recap. Answer only what was asked, in as few words as possible; prefer short bullet " +
 	"lists over long tables and paragraphs, and omit obvious or unrequested detail. Stay correct and complete, but lean."
 
-// askUserNudgeIT / askUserNudgeEN instruct the model to use the graphical
-// ask_user tool instead of guessing when it needs a decision from the user.
-const askUserNudgeIT = "Quando ti serve una decisione o un chiarimento dall'utente (più strade valide, dati mancanti, " +
-	"conferma di un approccio), NON tirare a indovinare: chiama lo strumento ask_user con una domanda chiara e 2-5 " +
-	"opzioni — all'utente comparirà un popup grafico con i pulsanti delle opzioni e un campo \"Altro\" per la risposta libera. Usalo solo quando serve davvero."
-
+// askUserNudgeEN makes the model use the graphical ask_user tool instead of
+// guessing when it needs a decision from the user.
 const askUserNudgeEN = "When you need a decision or clarification from the user (several valid options, missing info, " +
 	"confirming an approach), call the ask_user tool with a clear question and 2-5 options instead of guessing — " +
 	"the user gets a graphical popup with option buttons and an \"Other\" free-text field. Use it only when it genuinely helps."
@@ -227,32 +215,33 @@ func workspaceContext(cfg *AgenticConfig) string {
 	}
 	dir := cfg.WorkingDir
 	var b strings.Builder
-	b.WriteString("=== CONTESTO WORKSPACE (aggiornato a questo turno) ===\n")
-	b.WriteString("CARTELLA DI LAVORO (radice del progetto): " + dir + "\n")
+	b.WriteString("=== WORKSPACE CONTEXT (current as of this turn) ===\n")
+	b.WriteString("WORKING FOLDER (project root): " + dir + "\n")
 	if branch, clean := workspaceGitInfo(dir); branch != "" {
-		st := "modificato"
+		st := "modified"
 		if clean {
-			st = "pulito"
+			st = "clean"
 		}
 		b.WriteString("Git: branch " + branch + " (" + st + ")\n")
 	}
 	if kind := detectProjectKind(dir); kind != "" {
-		b.WriteString("Tipo progetto: " + kind + "\n")
+		b.WriteString("Project type: " + kind + "\n")
 	}
 	if tree := workspaceTree(dir); tree != "" {
-		b.WriteString("Contenuto della cartella (i file REALI presenti qui ora):\n" + tree)
+		b.WriteString("Folder content (the REAL files here right now):\n" + tree)
 	}
 	if sum := projectSummaryExcerpt(dir); sum != "" {
-		b.WriteString("\nRIASSUNTO DEL PROGETTO (da PROJECT.md, generato da /init):\n" + sum + "\n")
-		b.WriteString("Se durante il lavoro modifichi qualcosa che rende PROJECT.md obsoleto (nuovi file/moduli, comandi, dipendenze, configurazione), AGGIORNA PROJECT.md con write_file/edit_file per tenerlo allineato.\n")
+		b.WriteString("\nPROJECT SUMMARY (from PROJECT.md, written by /init):\n" + sum + "\n")
+		b.WriteString("If your work makes PROJECT.md outdated (new files/modules, commands, dependencies, configuration), UPDATE it with write_file/edit_file.\n")
 	}
-	b.WriteString("\nREGOLE DI CONTESTO:\n")
-	b.WriteString("- Quando l'utente dice \"questo progetto\", \"qui\", \"il sistema\", \"questa cartella\" si riferisce SEMPRE alla cartella di lavoro qui sopra. Non chiedere di quale progetto si tratta: leggilo.\n")
-	b.WriteString("- Prima di rispondere a domande sul progetto o di eseguire azioni su di esso, ISPEZIONA i file reali con list_directory / read_file invece di indovinare o inventare.\n")
-	b.WriteString("- Se l'utente cita un percorso o un file (es. agent.py), aprilo con read_file prima di rispondere.\n")
-	b.WriteString("- I percorsi relativi degli strumenti file sono relativi a questa cartella; usa write_file / edit_file per creare o modificare file e indica SEMPRE il percorso esatto.\n")
-	b.WriteString("- Non dire mai che un file è stato creato o modificato se non hai davvero chiamato lo strumento corrispondente.\n")
-	b.WriteString("- Non confondere la cartella di lavoro con cartelle temporanee di sistema: salva e riferisci i file dentro la cartella di lavoro salvo richiesta esplicita diversa.\n")
+	b.WriteString("\nCONTEXT RULES:\n")
+	b.WriteString("- \"this project\", \"here\", \"this folder\" (in any language) ALWAYS mean the working folder above. Do not ask which project: read it.\n")
+	b.WriteString("- Before answering about the project or acting on it, INSPECT the real files with list_directory / read_file instead of guessing.\n")
+	b.WriteString("- If the user mentions a path or a file (e.g. agent.py), open it with read_file before answering.\n")
+	b.WriteString("- Relative tool paths are relative to this folder; use write_file / edit_file to create or change files and ALWAYS give the exact path.\n")
+	b.WriteString("- Never say a file was created or changed unless you really called the tool.\n")
+	b.WriteString("- Do not confuse the working folder with system temp folders: save files inside it unless asked otherwise.\n")
+	b.WriteString("- Answer in the language the user writes in.\n")
 	return b.String()
 }
 
@@ -266,7 +255,7 @@ func projectSummaryExcerpt(dir string) string {
 	lines := strings.Split(string(data), "\n")
 	const maxLines = 40
 	if len(lines) > maxLines {
-		lines = append(lines[:maxLines], "… (PROJECT.md continua)")
+		lines = append(lines[:maxLines], "… (PROJECT.md continues)")
 	}
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
@@ -331,7 +320,7 @@ func workspaceTree(dir string) string {
 	const maxLines = 60
 	for _, e := range entries {
 		if lines >= maxLines {
-			b.WriteString("  … (altri file omessi)\n")
+			b.WriteString("  … (more files not shown)\n")
 			break
 		}
 		name := e.Name()
@@ -358,7 +347,7 @@ func workspaceTree(dir string) string {
 					break
 				}
 				if shown >= 12 {
-					b.WriteString("    … (" + name + " ha altri file)\n")
+					b.WriteString("    … (" + name + " has more files)\n")
 					lines++
 					break
 				}
@@ -500,6 +489,7 @@ func buildAgenticProvider(cfg *AgenticConfig, emit rt.ToolEventEmitter) rt.ToolP
 	// avoid a double prompt.)
 	return &gatedProvider{
 		inner:   rt.NewCompositeProvider(providers...),
+		files:   !cfg.Coding,
 		mode:    mode,
 		approve: cfg.ApproveFunc,
 		policy:  cfg.Policy,
@@ -524,6 +514,7 @@ var gatedRiskyTools = map[string]bool{
 // risky tools that the per-tool providers do not gate themselves.
 type gatedProvider struct {
 	inner   rt.ToolProvider
+	files   bool // write_file is the plain builtin: gate it here
 	mode    string
 	approve func(tool, summary, args string) bool
 	policy  PolicyFunc
@@ -535,14 +526,15 @@ type gatedProvider struct {
 func (g *gatedProvider) Tools() []rt.ToolDef { return g.inner.Tools() }
 
 func (g *gatedProvider) Execute(name, args string) (string, error) {
+	risky := gatedRiskyTools[name] || (g.files && name == "write_file")
 	decision := ""
-	if g.policy != nil && gatedRiskyTools[name] {
+	if g.policy != nil && risky {
 		decision = g.policy(name, args)
 		if decision == PolicyDeny {
 			return "", fmt.Errorf("denied by a permission rule for %s", name)
 		}
 	}
-	if gatedRiskyTools[name] && decision != PolicyAllow {
+	if risky && decision != PolicyAllow {
 		switch g.mode {
 		case "plan":
 			return "", fmt.Errorf("blocked: in Plan mode the agent cannot run code or generate/modify files. Switch to Ask or Auto to proceed")
@@ -611,13 +603,13 @@ func gatedSummary(name, args string) string {
 	}
 	switch name {
 	case "run_code":
-		return "Esegui codice: " + clip(fmt.Sprint(m["code"]), 120)
+		return "Run code: " + clip(fmt.Sprint(m["code"]), 120)
 	case "create_document":
-		return fmt.Sprintf("Crea documento: %v", m["path"])
+		return fmt.Sprintf("Create document: %v", m["path"])
 	case "install_model":
-		return fmt.Sprintf("Installa modello: %v", m["model"])
+		return fmt.Sprintf("Install model: %v", m["model"])
 	case "rename_file":
-		return fmt.Sprintf("Rinomina file: %v", m["path"])
+		return fmt.Sprintf("Rename file: %v", m["path"])
 	case "generate_image", "generate_video", "generate_3d", "text_to_speech":
 		return fmt.Sprintf("%s: %v", name, clip(fmt.Sprint(m["prompt"]), 100))
 	}

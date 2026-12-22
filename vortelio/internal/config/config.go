@@ -9,20 +9,14 @@ import (
 
 // Config contiene tutte le opzioni configurabili a runtime.
 type Config struct {
-	Port                  int      `json:"port"`                    // porta server HTTP (default 11500)
-	BindAddr              string   `json:"bind_addr"`               // indirizzo bind (default "127.0.0.1"; usa "0.0.0.0" per accesso remoto)
-	APIKey                string   `json:"api_key"`                 // chiave API opzionale per autenticazione (vuota = nessuna auth)
-	AllowOrigins          []string `json:"allow_origins"`           // origini CORS aggiuntive ("*" = tutte)
-	OllamaPort            int      `json:"ollama_port"`             // porta Ollama locale (default 11434)
-	CloudTimeoutSec       int      `json:"cloud_timeout_sec"`       // timeout chiamate cloud in secondi (default 120)
-	PythonBin             string   `json:"python_bin"`              // percorso Python custom (default: auto-detect)
-	OpenRouterKey         string   `json:"openrouter_key"`          // master OpenRouter API key per proxy cloud premium
-	StripeSecretKey       string   `json:"stripe_secret_key"`       // Stripe secret key (sk_live_... o sk_test_...)
-	StripeWebhookSec      string   `json:"stripe_webhook_secret"`   // Stripe webhook signing secret (whsec_...)
-	StripePricePro        string   `json:"stripe_price_pro"`        // Stripe Price ID per piano Pro (€9.99/mese)
-	StripePriceBusiness   string   `json:"stripe_price_business"`   // Stripe Price ID per piano Business (€20/mese)
-	StripePriceEnterprise string   `json:"stripe_price_enterprise"` // Stripe Price ID per piano Enterprise (€150/mese)
-	AutoUpdate            bool     `json:"auto_update"`             // installa da solo le nuove versioni di Vortelio (server idle)
+	Port            int      `json:"port"`              // porta server HTTP (default 11500)
+	BindAddr        string   `json:"bind_addr"`         // indirizzo bind (default "127.0.0.1"; usa "0.0.0.0" per accesso remoto)
+	APIKey          string   `json:"api_key"`           // chiave API opzionale per autenticazione (vuota = nessuna auth)
+	AllowOrigins    []string `json:"allow_origins"`     // origini CORS aggiuntive ("*" = tutte)
+	OllamaPort      int      `json:"ollama_port"`       // porta Ollama locale (default 11434)
+	CloudTimeoutSec int      `json:"cloud_timeout_sec"` // timeout chiamate cloud in secondi (default 120)
+	PythonBin       string   `json:"python_bin"`        // percorso Python custom (default: auto-detect)
+	AutoUpdate      bool     `json:"auto_update"`       // installa da solo le nuove versioni di Vortelio (server idle)
 }
 
 var (
@@ -44,14 +38,30 @@ func Load() *Config {
 
 // Save scrive la configurazione corrente in config.json.
 func Save() error {
-	data, err := json.MarshalIndent(Get(), "", "  ")
+	path := filepath.Join(HomeDir(), "config.json")
+	data, err := json.Marshal(Get())
 	if err != nil {
+		return err
+	}
+	// Start from the file so that settings this version does not know (from a
+	// newer or older one) are not lost.
+	all := map[string]json.RawMessage{}
+	if old, err := os.ReadFile(path); err == nil {
+		json.Unmarshal(old, &all)
+	}
+	if err := json.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	if data, err = json.MarshalIndent(all, "", "  "); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(HomeDir(), 0755); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(HomeDir(), "config.json"), data, 0644)
+	if err := os.WriteFile(path, data, 0600); err != nil { // holds keys
+		return err
+	}
+	return os.Chmod(path, 0600) // files written by older versions
 }
 
 // Get restituisce la configurazione già caricata (o i default se Load non chiamato).

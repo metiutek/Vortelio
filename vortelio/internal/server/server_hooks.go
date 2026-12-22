@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,7 +52,7 @@ func loadHooks() {
 func saveHooks() {
 	os.MkdirAll(config.HomeDir(), 0755)
 	data, _ := json.MarshalIndent(hooks, "", "  ")
-	os.WriteFile(hooksFile(), data, 0644)
+	os.WriteFile(hooksFile(), data, 0600) // may hold secrets
 }
 
 // FireHook sends event payload to all matching webhooks asynchronously.
@@ -78,7 +79,10 @@ func FireHook(event string, payload map[string]interface{}) {
 
 	for _, h := range matched {
 		go func(h Webhook) {
-			req, _ := http.NewRequest("POST", h.URL, bytes.NewReader(body))
+			req, err := http.NewRequest("POST", h.URL, bytes.NewReader(body))
+			if err != nil {
+				return
+			}
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("X-Vortelio-Event", event)
 			if h.Secret != "" {
@@ -109,6 +113,10 @@ func handleHooks(w http.ResponseWriter, r *http.Request) {
 		}
 		if h.URL == "" {
 			jsonError(w, 400, "url required")
+			return
+		}
+		if u, err := url.Parse(h.URL); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			jsonError(w, 400, "url must be an http(s) address")
 			return
 		}
 		if h.ID == "" {

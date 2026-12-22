@@ -262,7 +262,7 @@ func handleCloudChat(w http.ResponseWriter, r *http.Request) {
 		BaseURL  string          `json:"base_url"` // custom/self-hosted endpoint (vast.ai, home server, Ollama)
 		Key      string          `json:"key"`      // optional key for the custom endpoint
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<20)).Decode(&req); err != nil {
 		jsonError(w, 400, "invalid request")
 		return
 	}
@@ -330,6 +330,9 @@ func handleCloudChat(w http.ResponseWriter, r *http.Request) {
 		req.Messages = append([]cloud.Message{{Role: "system", Content: systemPrompt}}, req.Messages...)
 	}
 
+	// Pressing Stop ends the request: end the provider's too, it is billed.
+	p = p.WithContext(r.Context())
+
 	// Build agentic tool options when requested. The tool event emitter doubles
 	// as the approval-request channel for risky coding tools.
 	var toolOpts *cloud.ToolCallOptions
@@ -338,12 +341,14 @@ func handleCloudChat(w http.ResponseWriter, r *http.Request) {
 			b, _ := json.Marshal(data)
 			emit(map[string]interface{}{"event": eventType, "data": json.RawMessage(b)})
 		}
+		req.Agentic.Ctx = r.Context()
 		provider := buildAgenticProvider(req.Agentic, toolEmit)
 		if tools := provider.Tools(); len(tools) > 0 {
 			toolOpts = &cloud.ToolCallOptions{
 				Tools:    tools,
 				ExecTool: provider.Execute,
 				OnEvent:  toolEmit,
+				Ctx:      r.Context(),
 			}
 			if req.Agentic.Autonomous {
 				toolOpts.MaxRounds = 40

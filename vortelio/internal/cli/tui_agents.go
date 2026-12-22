@@ -167,9 +167,9 @@ func handleAgentDetail(entry agent.CatalogEntry) error {
 			if agent.IsInteractive(entry.ID) {
 				// Terminal TUI (e.g. Open Code): run attached to this terminal so it
 				// actually shows. Returns to the menu when the user exits it.
-				fmt.Printf("\n  ▶  Avvio %s nel terminale… (esci dall'app per tornare al menu)\n\n", entry.Name)
+				fmt.Printf("\n  ▶  Starting %s in the terminal… (quit it to come back to the menu)\n\n", entry.Name)
 				if err := agent.RunForeground(entry.ID); err != nil {
-					waitKey(fmt.Sprintf("  ❌  Avvio fallito:\n  %s", err.Error()))
+					waitKey(fmt.Sprintf("  ❌  Could not start:\n  %s", err.Error()))
 				}
 			} else if err := agent.Start(entry.ID); err != nil {
 				waitKey(fmt.Sprintf("  ❌  Start failed:\n  %s", err.Error()))

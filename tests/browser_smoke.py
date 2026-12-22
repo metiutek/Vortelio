@@ -82,7 +82,6 @@ def run(browser, name, checkout=False):
         page.wait_for_url("**/success.html")
         assert orders == [("Bearer mock", "pro")], orders
     elif name == "ui":
-        page.locator("#auth-skip button").click()
         page.locator("#onboarding-overlay a[onclick*=onbSkip]").click()
     elif name == "index":
         page.locator(".install-tab").last.click()

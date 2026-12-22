@@ -22,7 +22,7 @@ const (
 func StartDetached(restartGUI bool) (StartResult, error) {
 	uv, err := exec.LookPath("uv")
 	if err != nil {
-		return StartResult{}, errors.New("uv non trovato nel PATH. Installa uv e riprova")
+		return StartResult{}, errors.New("uv was not found. Install it with `pip install uv` and try again")
 	}
 	return startWindowsUpdater(uv, os.Getpid(), restartGUI, filepath.Join(os.TempDir(), "vortelio-update.log"))
 }
@@ -101,10 +101,10 @@ for ($i = 0; $i -lt 3 -and $code -ne 0; $i++) {
 		if err := cmd.Start(); err == nil {
 			return started(logPath), nil
 		} else if flags&createBreakawayFromJob == 0 {
-			return StartResult{}, fmt.Errorf("impossibile avviare PowerShell per l'aggiornamento: %w", err)
+			return StartResult{}, fmt.Errorf("could not start PowerShell for the update: %w", err)
 		}
 	}
-	return StartResult{}, errors.New("impossibile avviare l'aggiornamento")
+	return StartResult{}, errors.New("could not start the update")
 }
 
 // startViaWMI launches cmdLine through Win32_Process.Create and waits only for
@@ -123,7 +123,7 @@ func startViaWMI(ps, cmdLine string) error {
 func started(logPath string) StartResult {
 	return StartResult{
 		Started: true,
-		Message: "Aggiornamento avviato. Vortelio si chiudera' e uv installera' la nuova versione.",
+		Message: "Update started. Vortelio will close and install the new version.",
 		LogPath: logPath,
 	}
 }

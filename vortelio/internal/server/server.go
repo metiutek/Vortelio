@@ -1,13 +1,17 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,7 +19,6 @@ import (
 	"time"
 
 	"github.com/vortelio/vortelio/internal/config"
-	fb "github.com/vortelio/vortelio/internal/firebase"
 	"github.com/vortelio/vortelio/internal/hub"
 	"github.com/vortelio/vortelio/internal/runtime"
 	"github.com/vortelio/vortelio/internal/version"
@@ -96,7 +99,7 @@ type GenerateRequest struct {
 	Stream       *bool           `json:"stream"` // nil = true (streaming default)
 	ForceCPU     bool            `json:"force_cpu"`
 	ContextSize  int             `json:"context_size"`
-	Think        bool            `json:"think"`
+	Think        flexThink       `json:"think"`
 	ToolsEnabled bool            `json:"tools_enabled"`
 	Incognito    bool            `json:"incognito"`  // when true, do not persist chat history
 	Agentic      *AgenticConfig  `json:"agentic"`    // when set, builds a composite tool provider
@@ -142,15 +145,9 @@ type ChatMessage struct {
 
 // ── Router ────────────────────────────────────────────────────────────────────
 
-func NewMux() *http.ServeMux {
+func NewMux() http.Handler {
 	go getHardware() // warm up hardware detection
-	go func() {
-		if err := fb.Init(); err != nil {
-			slog.Info("firebase disabled", "reason", err.Error())
-		} else {
-			slog.Info("firebase initialized", "project", "vortelio-3e7a8")
-		}
-	}()
+	go cleanOldTemp(7 * 24 * time.Hour)
 	mux := http.NewServeMux()
 
 	ca := func(h http.HandlerFunc) http.HandlerFunc { return withObservability(withCORS(withAuth(h))) }
@@ -227,7 +224,7 @@ func NewMux() *http.ServeMux {
 	mux.HandleFunc("/api/crewai/studio/", ca(handleCrewStudioProxy))
 
 	// Graceful shutdown (used by vortelio stop)
-	mux.HandleFunc("/api/shutdown", handleShutdown)
+	mux.HandleFunc("/api/shutdown", ca(handleShutdown))
 
 	// History
 	mux.HandleFunc("/api/history", ca(handleHistory))
@@ -273,22 +270,6 @@ func NewMux() *http.ServeMux {
 	mux.HandleFunc("/api/import/ollama", ca(handleImportOllama))
 	mux.HandleFunc("/api/config", ca(handleConfig))
 
-	// ── Firebase Auth & user data ─────────────────────────────────────────────
-	// /api/auth/verify is public (no Vortelio API key needed — client sends Firebase ID token)
-	mux.HandleFunc("/api/auth/verify", withObservability(withCORS(withRateLimit(authLimiter, handleAuthVerify))))
-	mux.HandleFunc("/api/auth/status", withObservability(withCORS(handleAuthStatus)))
-	mux.HandleFunc("/api/user/profile", ca(handleUserProfile))
-	mux.HandleFunc("/api/user/settings", ca(handleUserSettings))
-	mux.HandleFunc("/api/user/apikeys", ca(handleAPIKeys))
-	mux.HandleFunc("/api/user/apikeys/", ca(handleAPIKeys))
-	mux.HandleFunc("/api/chats", ca(handleChats))
-	mux.HandleFunc("/api/chats/", ca(handleChats))
-
-	// ── Cloud proxy (OpenRouter) ──────────────────────────────────────────────
-	mux.HandleFunc("/api/proxy/models", withObservability(withCORS(handleProxyModels)))
-	mux.HandleFunc("/api/proxy/chat", withObservability(withCORS(withRateLimit(generateLimiter, handleProxyChat))))
-	mux.HandleFunc("/api/proxy/usage", ca(handleProxyUsage))
-
 	// ── BYOK cloud models (bring your own provider API key) ────────────────────
 	mux.HandleFunc("/api/cloud/providers", ca(handleCloudProviders))
 	mux.HandleFunc("/api/cloud/key", ca(handleCloudKey))
@@ -317,31 +298,61 @@ func NewMux() *http.ServeMux {
 	mux.HandleFunc("/api/fs/list", ca(handleFsList))
 	mux.HandleFunc("/api/fs/read", ca(handleFsRead))
 
-	// ── Stripe payments ───────────────────────────────────────────────────────
-	mux.HandleFunc("/api/stripe/checkout", ca(handleStripeCheckout))
-	mux.HandleFunc("/api/stripe/webhook", withObservability(withCORS(handleStripeWebhook)))
-
 	// Public observability/spec (no auth — required for monitoring tools)
 	mux.HandleFunc("/metrics", withObservability(withCORS(handleMetrics)))
 	mux.HandleFunc("/openapi.json", withObservability(withCORS(handleOpenAPI)))
 
-	return mux
+	return guardLocal(mux)
 }
 
 // ── Core handlers ─────────────────────────────────────────────────────────────
 
+// uiPage is the embedded page, compressed once: the browser revalidates it by
+// ETag, so reopening the GUI costs a 304 instead of the whole document.
+var uiPage = sync.OnceValues(func() (page struct {
+	raw, gz []byte
+	etag    string
+}, err error) {
+	if page.raw, err = uiFS.ReadFile("ui.html"); err != nil {
+		return page, err
+	}
+	page.etag = fmt.Sprintf(`"%x"`, sha256.Sum256(page.raw))
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	zw.Write(page.raw)
+	zw.Close()
+	page.gz = buf.Bytes()
+	return page, nil
+})
+
 func handleUI(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/api") {
-		http.NotFound(w, r)
+	if strings.HasPrefix(r.URL.Path, "/api") || strings.HasPrefix(r.URL.Path, "/v1") {
+		jsonError(w, 404, "unknown endpoint "+r.URL.Path)
 		return
 	}
-	data, err := uiFS.ReadFile("ui.html")
+	page, err := uiPage()
 	if err != nil {
 		respond(w, 200, map[string]string{"name": "vortelio", "version": version.Version})
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(data)
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("ETag", page.etag)
+	h.Set("Vary", "Accept-Encoding")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Frame-Options", "SAMEORIGIN") // no clickjacking from other sites
+	h.Set("Referrer-Policy", "no-referrer")
+	if r.Header.Get("If-None-Match") == page.etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		h.Set("Content-Encoding", "gzip")
+		w.Write(page.gz)
+		return
+	}
+	w.Write(page.raw)
 }
 
 var shutdownCh = make(chan struct{}, 1)
@@ -375,7 +386,10 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 405, "POST only")
 		return
 	}
-	r.ParseMultipartForm(100 << 20)
+	r.ParseMultipartForm(32 << 20) // the rest is spooled to disk
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
 		jsonError(w, 400, "no file: "+err.Error())
@@ -408,6 +422,19 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, out)
 }
 
+// cleanOldTemp deletes uploads and generated files earlier runs left in the
+// system temp folder (results the user keeps are saved to the output folder).
+func cleanOldTemp(maxAge time.Duration) {
+	for _, pattern := range []string{"vortelio-upload-*", "vortelio-out-*"} {
+		files, _ := filepath.Glob(filepath.Join(os.TempDir(), pattern))
+		for _, p := range files {
+			if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > maxAge {
+				os.Remove(p)
+			}
+		}
+	}
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 func respond(w http.ResponseWriter, code int, data any) {
@@ -431,23 +458,7 @@ func withCORS(h http.HandlerFunc) http.HandlerFunc {
 		origin := r.Header.Get("Origin")
 		if origin != "" {
 			cfg := config.Get()
-			allowed := false
-			for _, o := range cfg.AllowOrigins {
-				if o == "*" || o == origin {
-					allowed = true
-					break
-				}
-			}
-			if !allowed {
-				// Allow local origins only — match the parsed hostname exactly,
-				// so "http://evil-localhost.example.com" cannot slip through.
-				if u, err := url.Parse(origin); err == nil {
-					switch u.Hostname() {
-					case "localhost", "127.0.0.1", "::1":
-						allowed = true
-					}
-				}
-			}
+			allowed := originAllowed(origin, r.Host, cfg.AllowOrigins)
 			if allowed {
 				if len(cfg.AllowOrigins) == 1 && cfg.AllowOrigins[0] == "*" {
 					w.Header().Set("Access-Control-Allow-Origin", "*")
@@ -456,8 +467,9 @@ func withCORS(h http.HandlerFunc) http.HandlerFunc {
 				}
 			}
 		}
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, PATCH, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Firebase-Token")
+		w.Header().Add("Vary", "Origin")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(204)
 			return
@@ -474,8 +486,10 @@ func withAuth(h http.HandlerFunc) http.HandlerFunc {
 			h(w, r)
 			return
 		}
-		auth := r.Header.Get("Authorization")
-		if auth == "Bearer "+key || r.URL.Query().Get("api_key") == key {
+		same := func(got, want string) bool {
+			return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+		}
+		if same(r.Header.Get("Authorization"), "Bearer "+key) || same(r.URL.Query().Get("api_key"), key) {
 			h(w, r)
 			return
 		}

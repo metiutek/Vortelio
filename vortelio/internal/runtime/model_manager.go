@@ -80,7 +80,8 @@ func maxLoaded() int {
 }
 
 // GetOrLoad returns a running LLMRunner, starting llama-server if needed.
-// keepAlive = 0 → DefaultKeepAliveDuration; keepAlive < 0 → never expire.
+// keepAlive = 0 → not specified: DefaultKeepAliveDuration, or for ever if the
+// model is already pinned; keepAlive < 0 → never expire.
 func (m *ModelManager) GetOrLoad(model *hub.Model, hw *Hardware, keepAlive time.Duration) (*LLMRunner, error) {
 	return m.getOrLoad(model, hw, keepAlive, 0, false)
 }
@@ -99,9 +100,6 @@ func (m *ModelManager) GetOrLoadEmbed(model *hub.Model, hw *Hardware, keepAlive 
 }
 
 func (m *ModelManager) getOrLoad(model *hub.Model, hw *Hardware, keepAlive time.Duration, ctxSize int, embed bool) (*LLMRunner, error) {
-	if keepAlive == 0 {
-		keepAlive = DefaultKeepAliveDuration
-	}
 	key := modelKey(model)
 	if embed {
 		key += "#embed"
@@ -161,6 +159,13 @@ func (m *ModelManager) getOrLoad(model *hub.Model, hw *Hardware, keepAlive time.
 }
 
 func (m *ModelManager) touchLocked(e *managedEntry, keepAlive time.Duration) {
+	if keepAlive == 0 {
+		// An API client that does not care must not unpin the model the user
+		// keeps loaded in the GUI.
+		if keepAlive = DefaultKeepAliveDuration; e.keepAlive < 0 {
+			keepAlive = e.keepAlive
+		}
+	}
 	e.keepAlive = keepAlive
 	e.lastUsed = time.Now()
 	if keepAlive > 0 {
@@ -360,11 +365,18 @@ func (m *ModelManager) ListLoaded() []LoadedModel {
 }
 
 func (m *ModelManager) evictLoop() {
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(5 * time.Second)
 	for range ticker.C {
 		now := time.Now()
 		m.mu.Lock()
 		for key, e := range m.entries {
+			if e.runner.Busy() && e.runner.Alive() {
+				// Still answering: the idle time starts when the reply ends.
+				if !e.expiresAt.IsZero() {
+					e.expiresAt = now.Add(e.keepAlive)
+				}
+				continue
+			}
 			expired := !e.expiresAt.IsZero() && now.After(e.expiresAt)
 			if expired || !e.runner.Alive() {
 				e.runner.stopServer()

@@ -133,7 +133,7 @@ func CheckWithTimeout(timeout time.Duration) (Info, error) {
 func InstallForeground() error {
 	uv, err := exec.LookPath("uv")
 	if err != nil {
-		return errors.New("uv non trovato nel PATH. Installa uv con `pip install uv` e riprova")
+		return errors.New("uv was not found. Install it with `pip install uv` and try again")
 	}
 	cmd := exec.Command(uv, "tool", "install", "--reinstall", "--refresh", RepoInstallSpec)
 	cmd.Stdout = os.Stdout

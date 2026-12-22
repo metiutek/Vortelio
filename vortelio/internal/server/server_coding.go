@@ -887,6 +887,7 @@ func (c *codingProvider) runShell(argsJSON string) (string, error) {
 		cmd.Dir = c.root
 	}
 	cmd.Stdin = nil
+	cmd.WaitDelay = 2 * time.Second // a child may keep the output open past the timeout
 	out, err := cmd.CombinedOutput()
 	res := string(out)
 	if len(res) > shellMaxOutput {

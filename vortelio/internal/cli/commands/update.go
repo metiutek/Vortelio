@@ -32,16 +32,16 @@ func (c *UpdateCommand) Run(args []string) error {
 			case "off", "false", "0":
 				cfg.AutoUpdate = false
 			default:
-				return fmt.Errorf("uso: vortelio update --auto on|off")
+				return fmt.Errorf("usage: vortelio update --auto on|off")
 			}
 			if err := config.Save(); err != nil {
-				return fmt.Errorf("salvataggio config fallito: %w", err)
+				return fmt.Errorf("could not save the configuration: %w", err)
 			}
 		}
 		if cfg.AutoUpdate {
-			fmt.Println("Aggiornamento automatico: ATTIVO (il server installa le nuove versioni quando e' inattivo).")
+			fmt.Println("Automatic updates: ON (the server installs new versions while idle).")
 		} else {
-			fmt.Println("Aggiornamento automatico: DISATTIVO. Attivalo con: vortelio update --auto on")
+			fmt.Println("Automatic updates: OFF. Turn them on with: vortelio update --auto on")
 		}
 		return nil
 	}
@@ -49,28 +49,28 @@ func (c *UpdateCommand) Run(args []string) error {
 	info, err := updater.CheckWithTimeout(10 * time.Second)
 	if err != nil {
 		if !force {
-			return fmt.Errorf("controllo aggiornamenti fallito: %w", err)
+			return fmt.Errorf("update check failed: %w", err)
 		}
-		fmt.Printf("Controllo aggiornamenti fallito: %s\n", err)
-		fmt.Println("Procedo comunque con la reinstallazione forzata.")
+		fmt.Printf("Update check failed: %s\n", err)
+		fmt.Println("Reinstalling anyway (--force).")
 	}
 
 	if info.Current != "" {
-		fmt.Printf("Versione installata: %s\n", info.Current)
+		fmt.Printf("Installed version: %s\n", info.Current)
 	}
 	if info.Latest != "" {
-		fmt.Printf("Ultima versione:     %s\n", info.Latest)
+		fmt.Printf("Latest version:    %s\n", info.Latest)
 	}
 	if checkOnly {
 		if info.Available {
-			fmt.Println("Aggiornamento disponibile. Esegui: vortelio update")
+			fmt.Println("Update available. Run: vortelio update")
 		} else {
-			fmt.Println("Vortelio e' gia' aggiornato.")
+			fmt.Println("Vortelio is up to date.")
 		}
 		return nil
 	}
 	if !force && !info.Available {
-		fmt.Println("Vortelio e' gia' aggiornato. Usa --force per reinstallare.")
+		fmt.Println("Vortelio is up to date. Use --force to reinstall.")
 		return nil
 	}
 
@@ -84,24 +84,24 @@ func (c *UpdateCommand) Run(args []string) error {
 	if runtime.GOOS == "windows" {
 		res, err := updater.StartDetached(false)
 		if err != nil {
-			return fmt.Errorf("aggiornamento fallito: %w", err)
+			return fmt.Errorf("update failed: %w", err)
 		}
 		fmt.Println(res.Message)
 		if res.LogPath != "" {
 			fmt.Printf("Log: %s\n", res.LogPath)
 		}
-		fmt.Println("Vortelio si chiude ora. Riaprilo tra qualche secondo con: vortelio")
+		fmt.Println("Vortelio is closing now. Open it again in a few seconds with: vortelio")
 		return nil
 	}
 
 	// Unix: no venv lock (uv can replace open files), so stream uv's progress
 	// in the foreground and block until it finishes.
-	fmt.Println("Aggiornamento in corso — non chiudere il terminale…")
+	fmt.Println("Updating — keep this terminal open…")
 	if err := updater.InstallForeground(); err != nil {
-		return fmt.Errorf("aggiornamento fallito: %w", err)
+		return fmt.Errorf("update failed: %w", err)
 	}
 	fmt.Println()
-	fmt.Println("✅ Vortelio aggiornato. Riavvialo con: vortelio")
+	fmt.Println("✅ Vortelio updated. Start it again with: vortelio")
 	return nil
 }
 

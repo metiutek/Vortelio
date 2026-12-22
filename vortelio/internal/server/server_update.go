@@ -46,7 +46,7 @@ func handleUpdateStart(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !info.Available {
-			respond(w, 200, map[string]interface{}{"started": false, "message": "Vortelio e' gia' aggiornato.", "info": info})
+			respond(w, 200, map[string]interface{}{"started": false, "message": "Vortelio is up to date.", "info": info})
 			return
 		}
 	}

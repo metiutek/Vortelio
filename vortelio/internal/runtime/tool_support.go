@@ -114,7 +114,7 @@ func TruncateForContext(s string, max int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "\n…[risultato troncato per risparmiare contesto]"
+	return s[:max] + "\n…[result truncated to save context]"
 }
 
 // ToolSupportMessage returns a user-facing explanation when a model does not

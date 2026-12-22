@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,31 +75,52 @@ func ollamaModelID(m *hub.Model) string {
 	return m.Name + ":" + m.Tag
 }
 
-// parseKeepAlive parses an Ollama keep_alive value (string like "5m", "30s", or number of seconds).
+// parseKeepAlive parses an Ollama keep_alive value (string like "5m", "30s", or
+// number of seconds). 0 = not specified, < 0 = keep loaded.
 func parseKeepAlive(raw json.RawMessage) time.Duration {
 	if raw == nil {
-		return runtime.DefaultKeepAliveDuration
+		return 0
 	}
 	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		switch s {
-		case "", "0":
-			return 0
-		case "-1":
-			return -1
-		}
-		if d, err := time.ParseDuration(s); err == nil {
-			return d
-		}
-	}
+	var d time.Duration
 	var n float64
-	if json.Unmarshal(raw, &n) == nil {
-		if n < 0 {
-			return -1
+	switch {
+	case string(raw) == "null":
+		return 0
+	case json.Unmarshal(raw, &s) == nil:
+		if s = strings.TrimSpace(s); s == "" {
+			return 0
 		}
-		return time.Duration(n) * time.Second
+		if v, err := strconv.ParseFloat(s, 64); err == nil {
+			d = time.Duration(v * float64(time.Second))
+		} else if d, err = time.ParseDuration(s); err != nil {
+			return 0
+		}
+	case json.Unmarshal(raw, &n) == nil:
+		d = time.Duration(n * float64(time.Second))
+	default:
+		return 0
 	}
-	return runtime.DefaultKeepAliveDuration
+	switch {
+	case d < 0:
+		return -1
+	case d == 0:
+		return unloadSoon
+	}
+	return d
+}
+
+// unloadSoon is keep_alive 0: free the memory as soon as the reply is done.
+const unloadSoon = time.Second
+
+// flexThink accepts Ollama's "think": true/false or a level ("low", "medium",
+// "high", "max").
+type flexThink bool
+
+func (t *flexThink) UnmarshalJSON(b []byte) error {
+	s := strings.ToLower(strings.Trim(string(b), `" `))
+	*t = flexThink(s != "" && s != "false" && s != "null" && s != "none" && s != "off")
+	return nil
 }
 
 // ollamaOptions converts an Ollama "options" map to runtime.LLMOptions.
@@ -111,7 +134,7 @@ func ollamaOptions(raw json.RawMessage) runtime.LLMOptions {
 	}
 	opts := runtime.LLMOptions{}
 	if v, ok := m["temperature"].(float64); ok {
-		opts.Temperature = v
+		opts.Temperature, opts.TemperatureOn = v, true
 	}
 	if v, ok := m["top_p"].(float64); ok {
 		opts.TopP = v
@@ -252,8 +275,11 @@ func blobPath(digest string) (string, error) {
 	if !strings.HasPrefix(digest, "sha256:") || len(digest) != 71 {
 		return "", fmt.Errorf("invalid digest format: must be sha256:<64 hex chars>")
 	}
-	hex := strings.TrimPrefix(digest, "sha256:")
-	return filepath.Join(blobDir(), "sha256-"+hex), nil
+	sum := strings.TrimPrefix(digest, "sha256:")
+	if _, err := hex.DecodeString(sum); err != nil { // it becomes a file name
+		return "", fmt.Errorf("invalid digest format: must be sha256:<64 hex chars>")
+	}
+	return filepath.Join(blobDir(), "sha256-"+sum), nil
 }
 
 // ── GET /api/version ──────────────────────────────────────────────────────────
@@ -315,8 +341,31 @@ type ollamaChatRequest struct {
 	Format    json.RawMessage          `json:"format"`
 	Options   json.RawMessage          `json:"options"`
 	KeepAlive json.RawMessage          `json:"keep_alive"`
-	Think     bool                     `json:"think"`
+	Think     flexThink                `json:"think"`
 	Tools     json.RawMessage          `json:"tools"`
+}
+
+// emptyReply answers a request without a prompt, which only loads or unloads
+// the model.
+func emptyReply(m *hub.Model, reason string, chat bool) map[string]interface{} {
+	obj := map[string]interface{}{
+		"model": ollamaModelID(m), "created_at": time.Now().UTC().Format(time.RFC3339Nano),
+		"done": true, "done_reason": reason,
+	}
+	if chat {
+		obj["message"] = map[string]string{"role": "assistant", "content": ""}
+	} else {
+		obj["response"] = ""
+	}
+	return obj
+}
+
+// doneReason is "length" when the reply hit the token limit.
+func doneReason(s *runtime.GenStats) string {
+	if s.FinishReason == "length" {
+		return "length"
+	}
+	return "stop"
 }
 
 func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
@@ -347,10 +396,20 @@ func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
 	hw := getHardware()
 	ka := parseKeepAlive(req.KeepAlive)
 	loadStart := time.Now()
-	runner, err := runtime.GlobalModelManager.GetOrLoad(model, hw, ka)
+	if len(req.Messages) == 0 && ka == unloadSoon { // Ollama's way to unload
+		runtime.GlobalModelManager.Unload(model)
+		respond(w, 200, emptyReply(model, "unload", true))
+		return
+	}
+	runner, err := runtime.GlobalModelManager.GetOrLoadWithContext(model, hw, ka, ollamaOptions(req.Options).NumCtx)
 	loadDur := time.Since(loadStart)
 	if err != nil {
 		jsonError(w, 500, err.Error())
+		return
+	}
+
+	if len(req.Messages) == 0 {
+		respond(w, 200, emptyReply(model, "load", true))
 		return
 	}
 
@@ -380,7 +439,8 @@ func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
 
 	sopts := runtime.StreamOpts{
 		Messages:     convertedMsgs,
-		Think:        req.Think,
+		Ctx:          r.Context(),
+		Think:        bool(req.Think),
 		ToolsEnabled: serverSideTools,
 		ClientTools:  clientTools,
 		Options:      ollamaOptions(req.Options),
@@ -467,7 +527,9 @@ func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
 
 		if runErr != nil {
 			msg := map[string]interface{}{"role": "assistant", "content": ""}
-			writeNDJSON(buildDoneChunk(msg, "error"))
+			done := buildDoneChunk(msg, "error")
+			done["error"] = runErr.Error()
+			writeNDJSON(done)
 			flushW()
 			return
 		}
@@ -476,10 +538,7 @@ func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
 			writeNDJSON(buildDoneChunk(msg, "tool_calls"))
 		} else {
 			msg := map[string]interface{}{"role": "assistant", "content": ""}
-			if thinkBuf.Len() > 0 {
-				msg["thinking"] = thinkBuf.String()
-			}
-			writeNDJSON(buildDoneChunk(msg, "stop"))
+			writeNDJSON(buildDoneChunk(msg, doneReason(&genStats)))
 		}
 		flushW()
 		return
@@ -503,7 +562,7 @@ func handleOllamaChat(w http.ResponseWriter, r *http.Request) {
 	if thinkBuf.Len() > 0 {
 		msg["thinking"] = thinkBuf.String()
 	}
-	respond(w, 200, buildDoneChunk(msg, "stop"))
+	respond(w, 200, buildDoneChunk(msg, doneReason(&genStats)))
 }
 
 // ── POST /api/embed ───────────────────────────────────────────────────────────
@@ -713,12 +772,7 @@ func handleOllamaCreate(w http.ResponseWriter, r *http.Request) {
 	systemPrompt := req.System
 
 	if req.Modelfile != "" {
-		var tmpl, adap string
-		var extraParams map[string]string
-		var modelfileMessages []map[string]string
-		fromModel, systemPrompt, tmpl, adap, extraParams, modelfileMessages = parseModelfile(req.Modelfile)
-		_, _, _ = tmpl, adap, extraParams
-		_ = modelfileMessages
+		fromModel, systemPrompt, _, _, _, _ = parseModelfile(req.Modelfile)
 	}
 
 	if fromModel == "" {
@@ -777,6 +831,8 @@ func handleOllamaCreate(w http.ResponseWriter, r *http.Request) {
 		if mfParams != nil {
 			if newModel.ModelParameters == nil {
 				newModel.ModelParameters = make(map[string]string)
+			} else {
+				newModel.ModelParameters = maps.Clone(newModel.ModelParameters)
 			}
 			for k, v := range mfParams {
 				newModel.ModelParameters[k] = v
@@ -789,9 +845,9 @@ func handleOllamaCreate(w http.ResponseWriter, r *http.Request) {
 					newModel.NumGPULayers = n
 				}
 			}
-			// Apply stop tokens
-			if stop, ok := mfParams["stop"]; ok && stop != "" {
-				newModel.StopTokens = append(newModel.StopTokens, stop)
+			// Apply stop tokens (PARAMETER stop may be repeated)
+			if stop := mfParams["stop"]; stop != "" {
+				newModel.StopTokens = append(slices.Clone(newModel.StopTokens), strings.Split(stop, "\n")...)
 			}
 		}
 	}
@@ -834,78 +890,84 @@ func handleOllamaCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 // parseModelfile extracts Modelfile directives: FROM, SYSTEM, PARAMETER, TEMPLATE, MESSAGE, ADAPTER.
+// SYSTEM, TEMPLATE and MESSAGE take one line, a "quoted" value or a """block""";
+// repeated stop parameters are joined with newlines.
 func parseModelfile(content string) (from, system, template, adapter string, params map[string]string, messages []map[string]string) {
 	params = make(map[string]string)
-	var sysLines []string
-	var tmplLines []string
-	inSystem := false
-	inTemplate := false
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	var open *string // directive still collecting unquoted lines (older syntax)
 
-	for _, line := range strings.Split(content, "\n") {
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			if inSystem {
-				sysLines = append(sysLines, line)
-			} else if inTemplate {
-				tmplLines = append(tmplLines, line)
+		word, rest, _ := strings.Cut(trimmed, " ")
+		rest = strings.TrimSpace(rest)
+		word = strings.ToUpper(word)
+
+		// value reads the argument of the directive on line i, following a
+		// """block""" down to its end.
+		value := func(s string) (v string, quoted bool) {
+			if after, ok := strings.CutPrefix(s, `"""`); ok {
+				if v, _, ok := strings.Cut(after, `"""`); ok {
+					return v, true
+				}
+				block := []string{after}
+				for i+1 < len(lines) {
+					i++
+					if v, _, ok := strings.Cut(lines[i], `"""`); ok {
+						block = append(block, v)
+						break
+					}
+					block = append(block, lines[i])
+				}
+				return strings.Trim(strings.Join(block, "\n"), "\n"), true
 			}
-			continue
+			if len(s) >= 2 && (s[0] == '"' || s[0] == '\'') && s[len(s)-1] == s[0] {
+				return s[1 : len(s)-1], true
+			}
+			return s, false
 		}
-		upper := strings.ToUpper(trimmed)
+
+		isDirective := rest != ""
 		switch {
-		case strings.HasPrefix(upper, "FROM "):
-			from = strings.TrimSpace(trimmed[5:])
-			inSystem, inTemplate = false, false
-		case strings.HasPrefix(upper, "SYSTEM "):
-			sysLines = append(sysLines, strings.TrimSpace(trimmed[7:]))
-			inSystem = true
-			inTemplate = false
-		case strings.HasPrefix(upper, "TEMPLATE "):
-			rest := strings.TrimSpace(trimmed[9:])
-			// Strip surrounding quotes if present
-			if len(rest) >= 2 && (rest[0] == '"' || rest[0] == '\'') {
-				rest = rest[1 : len(rest)-1]
+		case isDirective && word == "FROM":
+			from, open = rest, nil
+		case isDirective && word == "ADAPTER":
+			adapter, open = rest, nil
+		case isDirective && word == "LICENSE":
+			value(rest)
+			open = nil
+		case isDirective && (word == "SYSTEM" || word == "TEMPLATE"):
+			dst := &system
+			if word == "TEMPLATE" {
+				dst = &template
 			}
-			tmplLines = append(tmplLines, rest)
-			inTemplate = true
-			inSystem = false
-		case strings.HasPrefix(upper, "PARAMETER "):
-			rest := strings.TrimSpace(trimmed[10:])
-			parts := strings.SplitN(rest, " ", 2)
-			if len(parts) == 2 {
-				params[strings.ToLower(parts[0])] = strings.TrimSpace(parts[1])
+			v, quoted := value(rest)
+			*dst, open = v, dst
+			if quoted {
+				open = nil
 			}
-			inSystem, inTemplate = false, false
-		case strings.HasPrefix(upper, "MESSAGE "):
-			rest := strings.TrimSpace(trimmed[8:])
-			parts := strings.SplitN(rest, " ", 2)
-			if len(parts) == 2 {
-				messages = append(messages, map[string]string{
-					"role":    strings.ToLower(parts[0]),
-					"content": strings.TrimSpace(parts[1]),
-				})
+		case isDirective && word == "PARAMETER":
+			if k, v, ok := strings.Cut(rest, " "); ok {
+				k = strings.ToLower(k)
+				v, _ = value(strings.TrimSpace(v))
+				if k == "stop" && params[k] != "" {
+					v = params[k] + "\n" + v
+				}
+				params[k] = v
 			}
-			inSystem, inTemplate = false, false
-		case strings.HasPrefix(upper, "ADAPTER "):
-			adapter = strings.TrimSpace(trimmed[8:])
-			inSystem, inTemplate = false, false
-		default:
-			if inSystem {
-				sysLines = append(sysLines, line)
-			} else if inTemplate {
-				tmplLines = append(tmplLines, line)
-			} else {
-				inSystem, inTemplate = false, false
+			open = nil
+		case isDirective && word == "MESSAGE":
+			if role, v, ok := strings.Cut(rest, " "); ok {
+				v, _ = value(strings.TrimSpace(v))
+				messages = append(messages, map[string]string{"role": strings.ToLower(role), "content": v})
 			}
+			open = nil
+		case open != nil:
+			*open += "\n" + line
 		}
 	}
-	if len(sysLines) > 0 {
-		system = strings.Join(sysLines, "\n")
-	}
-	if len(tmplLines) > 0 {
-		template = strings.Join(tmplLines, "\n")
-	}
-	return
+	return from, strings.TrimSpace(system), strings.TrimRight(template, "\n"), adapter, params, messages
 }
 
 // ── POST /api/push ────────────────────────────────────────────────────────────
@@ -946,19 +1008,27 @@ func handleOllamaBlobs(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, 500, "cannot create blob directory: "+err.Error())
 			return
 		}
-		body, err := io.ReadAll(r.Body)
+		// Straight to disk: a blob is a whole model file.
+		tmp, err := os.CreateTemp(filepath.Dir(bpath), "upload-*")
+		if err != nil {
+			jsonError(w, 500, "failed to write blob: "+err.Error())
+			return
+		}
+		defer os.Remove(tmp.Name())
+		sum := sha256.New()
+		_, err = io.Copy(io.MultiWriter(tmp, sum), r.Body)
+		if cerr := tmp.Close(); err == nil {
+			err = cerr
+		}
 		if err != nil {
 			jsonError(w, 400, "failed to read body: "+err.Error())
 			return
 		}
-		// Verify digest
-		sum := sha256.Sum256(body)
-		actual := "sha256:" + hex.EncodeToString(sum[:])
-		if actual != digest {
+		if actual := "sha256:" + hex.EncodeToString(sum.Sum(nil)); actual != digest {
 			jsonError(w, 400, fmt.Sprintf("digest mismatch: expected %s, got %s", digest, actual))
 			return
 		}
-		if err := os.WriteFile(bpath, body, 0644); err != nil {
+		if err := os.Rename(tmp.Name(), bpath); err != nil {
 			jsonError(w, 500, "failed to write blob: "+err.Error())
 			return
 		}
@@ -1109,11 +1179,10 @@ func handleOllamaDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	store := hub.NewModelStore()
 	ref := &hub.ModelRef{Type: m.Type, Name: m.Name, Tag: m.Tag}
-	if err := store.Remove(ref); err != nil {
+	if err := removeModel(store, ref); err != nil {
 		jsonError(w, 500, err.Error())
 		return
 	}
-	runtime.GlobalModelManager.Unload(m)
 	w.WriteHeader(200)
 }
 
@@ -1250,9 +1319,12 @@ func fileExists(p string) bool {
 // contextSessions maps a context hash (returned as []int) to conversation history.
 // This lets clients reuse conversation state across /api/generate calls.
 var contextSessions = struct {
-	mu   sync.Mutex
-	data map[string][]map[string]string
+	mu    sync.Mutex
+	data  map[string][]map[string]string
+	order []string // keys, oldest first
 }{data: make(map[string][]map[string]string)}
+
+const maxContextSessions = 256
 
 // contextToKey converts a []int context token array to a string key.
 func contextToKey(ctx []int) string {

@@ -50,7 +50,7 @@ func (r *ThreeDRunner) runTripoSR(pythonBin string, opts *RunOptions) error {
 	if opts.InputFile == "" && opts.Prompt == "" {
 		fmt.Println("ℹ️   TripoSR: generate 3D models from an image")
 		fmt.Println("    vortelio run 3d/triposr --input ./foto_oggetto.png")
-		fmt.Println("    vortelio run 3d/triposr --input ./foto.jpg --output modello.obj")
+		fmt.Println("    vortelio run 3d/triposr --input ./photo.jpg --output model.obj")
 		return nil
 	}
 
@@ -76,7 +76,7 @@ func (r *ThreeDRunner) runTripoSR(pythonBin string, opts *RunOptions) error {
 				fmt.Println("❌  TripoSR not installed automatically.")
 				fmt.Println("    Requires git installed. Install manually with:")
 				fmt.Println()
-				fmt.Println("    1. Installa git: https://git-scm.com/download/win")
+				fmt.Println("    1. Install git: https://git-scm.com/download/win")
 				fmt.Println("    2. pip install git+https://github.com/VAST-AI-Research/TripoSR.git")
 				fmt.Println()
 				fmt.Println("    Or use Shap-E (does not require git):")
@@ -289,7 +289,7 @@ func (r *ThreeDRunner) runGeneric3D(pythonBin string, opts *RunOptions) error {
 	fmt.Printf("    Path: %s\n\n", modelPath)
 
 	if opts.Prompt == "" && opts.InputFile == "" {
-		fmt.Println("ℹ️   Specifica un input per questo modello:")
+		fmt.Println("ℹ️   This model needs an input:")
 		fmt.Printf("    vortelio run 3d/%s --input ./immagine.png\n", modelName)
 		fmt.Printf("    vortelio run 3d/%s \"descrizione oggetto\"\n", modelName)
 		return nil

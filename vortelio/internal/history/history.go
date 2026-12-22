@@ -56,7 +56,7 @@ func List(n int) ([]Entry, error) {
 
 	var all []Entry
 	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 512*1024), 512*1024)
+	sc.Buffer(make([]byte, 64*1024), 64<<20) // one line per message: documents can be long
 	for sc.Scan() {
 		var e Entry
 		if json.Unmarshal(sc.Bytes(), &e) == nil {
@@ -75,5 +75,8 @@ func List(n int) ([]Entry, error) {
 
 // Clear elimina tutta la storia.
 func Clear() error {
-	return os.Remove(histPath())
+	if err := os.Remove(histPath()); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }

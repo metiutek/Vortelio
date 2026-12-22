@@ -22,7 +22,6 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Vortelio — Run AI Models Locally">
 <meta name="twitter:description" content="Open-source local AI platform. Run LLMs, image, audio, video and 3D models on your hardware. Ollama-compatible, no cloud required.">
-<!-- Firebase SDK is loaded lazily from JS (loadFirebaseSDK) so the UI never blocks on the network. -->
 <style>
 :root {
   --bg: #ffffff;
@@ -553,7 +552,7 @@ textarea.inp::placeholder { color: var(--text3); }
 .dark .sidebar-logo { border-color: var(--border) !important; }
 .dark .logo-name, .dark .logo-ver { color: var(--text2) !important; }
 .dark .logo-mark  { background: var(--accent) !important; }
-.dark .ai-avatar, .dark .welcome-logo, .dark .auth-logo-mark { color: var(--bg) !important; }
+.dark .ai-avatar, .dark .welcome-logo { color: var(--bg) !important; }
 .dark .send-btn { color: var(--bg) !important; }
 .dark .send-btn:hover { background: #fff !important; }
 .dark .send-btn:disabled { background: var(--bg3) !important; color: var(--text3) !important; }
@@ -837,29 +836,6 @@ body.side-open #main { padding-right: min(46%, 660px); transition: padding-right
   border-radius: 4px; background: var(--bg3); border: 1px solid var(--border);
   color: var(--text); white-space: nowrap;
 }
-.auth-card {
-  background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);
-  padding:clamp(18px, 6vw, 32px);width:min(340px, calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.12);
-}
-.auth-logo { display:flex;align-items:center;gap:10px;margin-bottom:28px;justify-content:center; }
-.auth-logo-mark { width:36px;height:36px;background:var(--text);border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;color:#fff;font-weight:500; }
-.auth-title { font-size:22px;font-weight:500; }
-.auth-field { margin-bottom:14px; }
-.auth-field label { display:block;font-size:12px;color:var(--text2);margin-bottom:5px; }
-.auth-field input { width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:var(--radius-xs);background:var(--bg);color:var(--text);font-size:14px;font-family:var(--sans);outline:none;transition:border-color .14s; }
-.auth-field input:focus { border-color:var(--accent); }
-.auth-submit { width:100%;padding:10px;border:none;border-radius:var(--radius-xs);background:var(--accent);color:#fff;font-size:14px;font-weight:500;font-family:var(--sans);cursor:pointer;margin-top:6px;transition:opacity .14s; }
-.auth-submit:hover { opacity:.85; }
-.auth-divider { text-align:center;color:var(--text3);font-size:12px;margin:16px 0;position:relative; }
-.auth-divider::before,.auth-divider::after { content:'';position:absolute;top:50%;width:38%;height:1px;background:var(--border); }
-.auth-divider::before { left:0; } .auth-divider::after { right:0; }
-.auth-google { width:100%;padding:9px;border:1px solid var(--border);border-radius:var(--radius-xs);background:var(--bg);color:var(--text);font-size:13px;font-family:var(--sans);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .14s; }
-.auth-google:hover { border-color:var(--border2);background:var(--bg3); }
-.auth-toggle { text-align:center;font-size:12px;color:var(--text2);margin-top:16px; }
-.auth-toggle a { color:var(--accent);cursor:pointer;text-decoration:none; }
-.auth-error { color:#dc2626;font-size:12px;margin-top:8px;display:none; }
-.auth-user-bar { display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:12px;border-top:1px solid var(--border);margin-top:auto; }
-.auth-avatar { width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0; }
 
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
 .code-writing{font-size:10px;color:var(--text3);animation:blink 1s infinite}
@@ -907,44 +883,6 @@ body.side-open #main { padding-right: min(46%, 660px); transition: padding-right
 .dark .tool-status.error, .dark .tool-st.err { color: #fca5a5 !important; }
 .dark .tool-st.ok { color: #86efac !important; }
 /* ── Account dropdown ─────────────────────────────────────────── */
-.acct-menu {
-  position:fixed;top:44px;right:8px;z-index:300;
-  background:var(--bg2);border:1px solid var(--border2);
-  border-radius:var(--radius-sm);box-shadow:0 8px 24px rgba(0,0,0,.15);
-  min-width:220px;overflow:hidden;
-  opacity:0;transform:translateY(-6px) scale(.97);pointer-events:none;
-  transition:opacity .14s,transform .14s;
-}
-.acct-menu.open{opacity:1;transform:none;pointer-events:all;}
-.acct-header{padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg3);}
-.acct-name{font-size:13px;font-weight:500;color:var(--text);}
-.acct-email{font-size:11px;color:var(--text3);margin-top:2px;word-break:break-all;}
-.acct-item{
-  display:flex;align-items:center;gap:10px;
-  padding:10px 16px;font-size:13px;color:var(--text2);
-  cursor:pointer;transition:background .1s;border:none;
-  background:transparent;width:100%;text-align:left;font-family:var(--sans);
-}
-.acct-item:hover{background:var(--bg3);color:var(--text);}
-.acct-item svg{flex-shrink:0;opacity:.7;}
-.acct-sep{height:1px;background:var(--border);margin:4px 0;}
-.acct-item.danger{color:#dc2626;}
-.acct-item.danger:hover{background:#fef2f2;color:#dc2626;}
-.dark .acct-item.danger:hover{background:#450a0a;}
-
-/* ── Auth overlay container ──────────────────────────────────── */
-#auth-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0,0,0,0.55);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
 /* ── Tools panel ──────────────────────────────────── */
 .tools-tab {
   padding: 10px 15px; border: none; background: transparent;
@@ -1080,7 +1018,7 @@ body.embed-mode #split-btn, body.embed-mode .topbar-right, body.embed-mode #remo
 .ag-row .ag-txt { flex: 1; }
 .ag-row .ag-name { font-size: 13px; }
 .ag-row .ag-desc { font-size: 11px; color: var(--text3); }
-.switch { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+.switch { display: inline-block; position: relative; width: 36px; height: 20px; flex-shrink: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
 .switch .sl { position: absolute; inset: 0; background: var(--border2); border-radius: 20px; transition: .18s; cursor: pointer; }
 .switch .sl::before { content: ''; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .18s; }
@@ -1139,7 +1077,7 @@ body.embed-mode #split-btn, body.embed-mode .topbar-right, body.embed-mode #remo
   .welcome-title { font-size: 22px; }
   .main-topbar { padding: 0 10px; gap: 6px; }
   .topbar-modes .tm { padding: 5px 8px; }
-  #topbar-username, #mode-hint, #split-btn { display: none !important; }
+  #mode-hint, #split-btn { display: none !important; }
   .topbar-btn { padding: 5px 8px; }
   .settings-panel { width: 100vw; right: -100vw; }
   #side-panel { width: 100vw; }
@@ -1314,7 +1252,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
 .topbar-btn:hover { border: none; background: var(--bg3); }
 .topbar-btn.icon-only { padding: 7px; }
 .topbar-btn.update { background: var(--accent); color: #fff; }
-#topbar-username { display: none; }
 .topbar-modes { background: var(--bg3); border: none; border-radius: 12px; padding: 3px; }
 .topbar-modes .tm { padding: 6px 14px; border-radius: 9px; font-size: 13px; }
 .topbar-modes .tm.active { box-shadow: 0 1px 3px rgba(0,0,0,.08); }
@@ -1644,6 +1581,13 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
 .tools-nav .tools-tab:hover { background: var(--bg3); color: var(--text); }
 .tools-nav .tools-tab.on { background: var(--bg3); color: var(--text); font-weight: 500; }
 .tools-layout > .panel-inner { flex: 1; min-width: 0; }
+/* Sidebar hidden and not in the chat (which has its own menu button) */
+.menu-bar { display: none; padding: 9px 12px 0; flex-shrink: 0; }
+.sidebar.collapsed ~ .main:not(:has(#ws-chat.on)) .menu-bar { display: flex; }
+.side-scrim { display: none; }
+@media (max-width: 760px) {
+  .sidebar:not(.collapsed) ~ .side-scrim { display: block; position: fixed; inset: 0; z-index: 140; background: rgba(0,0,0,.35); }
+}
 @media (max-width: 760px) {
   .tools-layout { flex-direction: column; }
   .tools-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 8px; }
@@ -1790,21 +1734,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
     <button class="nav-item nav-update" id="sidebar-update-btn" onclick="startVortelioUpdate()" style="display:none">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/></svg> <span id="sidebar-update-lbl" data-i18n="updateVortelio">Update Vortelio</span>
     </button>
-    <!-- Account info (when logged in) -->
-    <div class="auth-user-bar" id="auth-user-bar" style="display:none">
-      <div class="auth-avatar" id="auth-avatar">?</div>
-      <div style="flex:1;min-width:0">
-        <div id="auth-username" style="font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div>
-        <div style="font-size:10px;color:var(--text3)" id="auth-user-sub">Local account</div>
-      </div>
-      <button class="btn" style="font-size:11px;padding:2px 8px;flex-shrink:0" onclick="authLogout()">Sign out</button>
-    </div>
-    <!-- Login button (when not logged in) -->
-    <div id="auth-login-prompt" style="display:none;padding:4px 0">
-      <button class="btn" style="width:100%;font-size:12px;padding:6px;justify-content:center" onclick="authShowOverlay()" data-i18n="signInRegister">
-        Sign in / Register
-      </button>
-    </div>
     <button class="nav-item" id="nav-downloads" onclick="dlToggle()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg> Downloads <span class="dl-badge" id="dl-badge">0</span></button>
     <button class="nav-item" onclick="openSettings()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg> Settings</button>
     <!-- HW status -->
@@ -1817,12 +1746,16 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
 </div>
 
 <!-- ── MAIN ── -->
+<div class="side-scrim" onclick="toggleSidebar()"></div>
 <div class="main" id="main">
+  <div class="menu-bar" id="menu-bar"><button class="topbar-btn" onclick="toggleSidebar()" title="Show/hide sidebar" aria-label="Show/hide sidebar" style="padding:5px 8px">
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="13" y2="4"/><line x1="2" y1="7.5" x2="13" y2="7.5"/><line x1="2" y1="11" x2="13" y2="11"/></svg>
+  </button></div>
 
   <!-- CHAT PANEL -->
   <div class="panel on" id="ws-chat">
     <div class="main-topbar">
-      <div class="topbar-left">
+      <div class="topbar-left" id="main-top">
         <button class="topbar-btn" onclick="toggleSidebar()" title="Show/hide sidebar" style="padding:5px 8px">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="2" y1="4" x2="13" y2="4"/><line x1="2" y1="7.5" x2="13" y2="7.5"/><line x1="2" y1="11" x2="13" y2="11"/></svg>
         </button>
@@ -1856,11 +1789,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
         <button class="topbar-btn" id="pwa-install-btn" onclick="installPWA()" title="Install Vortelio as an app with its own icon" style="display:none" data-i18n="installApp">Install app</button>
         <button class="topbar-btn update" id="update-topbar-btn" onclick="startVortelioUpdate()" title="Install the latest Vortelio update" style="display:none">
           <span id="update-topbar-label">Update</span>
-        </button>
-        <button class="topbar-btn" onclick="toggleAcctMenu()" id="topbar-auth-btn" aria-label="Account" title="Account" style="gap:6px">
-          <span id="topbar-avatar" style="width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0">?</span>
-          <span id="topbar-username" style="font-size:12px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Account</span>
-          <span id="topbar-plan-badge" style="display:none;font-size:9px;font-weight:700;background:var(--accent);color:#fff;padding:1px 5px;border-radius:8px;letter-spacing:.5px"></span>
         </button>
       </div>
     </div>
@@ -1902,11 +1830,11 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
         <div class="queue-row" id="queue-row" style="display:none"></div>
         <div class="attach-row" id="attach-row" style="display:none"></div>
         <div class="text-row">
-          <button class="attach-input-btn" onclick="document.getElementById('fi').click()" title="Attach file">
+          <button class="attach-input-btn" id="attach-input" onclick="document.getElementById('fi').click()" title="Attach file">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 8.5L8 15a5 5 0 01-7.07-7.07L8 1a3.33 3.33 0 014.71 4.71L5.64 13a1.67 1.67 0 01-2.36-2.36L10 4"/></svg>
           </button>
           <input type="file" id="fi" style="display:none" multiple onchange="handleFiles(this.files)">
-          <button class="attach-input-btn" id="mic-btn" onclick="toggleDictation()" title="Detta col microfono">
+          <button class="attach-input-btn" id="mic-btn" onclick="toggleDictation()" title="Dictate with the microphone">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="1" width="6" height="9" rx="3"/><path d="M3 7a5 5 0 0010 0M8 12v3M5.5 15h5"/></svg>
           </button>
           <textarea class="inp" id="inp" rows="1" placeholder="Write a message..."
@@ -2110,7 +2038,7 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
         <div style="display:flex;gap:6px;margin-bottom:8px">
           <select id="custom-type" style="padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-xs);background:var(--bg);color:var(--text);font-size:13px;font-family:var(--sans)">
             <option value="llm">LLM</option>
-            <option value="image">Immagini</option>
+            <option value="image">Images</option>
             <option value="audio">Audio</option>
             <option value="video">Video</option>
             <option value="3d">3D</option>
@@ -2307,135 +2235,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
     </div>
   </div>
 
-  <!-- CLOUD API PANEL ──────────────────────────────────────── -->
-  <div class="panel" id="ws-cloud">
-    <div class="main-topbar">
-      <div class="topbar-left"><span class="topbar-title">Cloud Models</span></div>
-      <div class="topbar-right">
-        <button class="topbar-btn" id="cloud-newchat-btn" onclick="cloudNewChat()" style="display:none">+ New chat</button>
-      </div>
-    </div>
-
-    <!-- ── Auth / upgrade gate ──────────────────────────────── -->
-    <div id="cloud-gate-screen">
-      <div class="panel-inner" style="max-width:680px;margin:0 auto">
-        <div class="panel-title" style="margin-bottom:6px;text-align:center">Cloud Models</div>
-        <p style="font-size:13px;color:var(--text2);margin-bottom:28px;line-height:1.5;text-align:center">
-          Access state-of-the-art AI models — no download, no local GPU required.<br>
-          Powered by <strong>Vortelio Cloud</strong> via OpenRouter.
-        </p>
-
-        <!-- Pricing cards -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px" id="cloud-pricing-grid">
-          <!-- Free -->
-          <div style="border:1px solid var(--border);border-radius:10px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:6px">
-            <div style="font-size:13px;font-weight:600;color:var(--text)">Free</div>
-            <div style="font-size:22px;font-weight:700;color:var(--text)">€0</div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px">forever</div>
-            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
-            <div style="font-size:12px;color:var(--text2);line-height:1.7">
-              ✓ Local Ollama models<br>
-              ✓ All local features<br>
-              ✗ Cloud models
-            </div>
-            <button class="btn" style="margin-top:auto;font-size:12px" onclick="cloudGateSignIn()">Sign in free</button>
-          </div>
-          <!-- Pro -->
-          <div style="border:2px solid #7c3aed;border-radius:10px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:6px;position:relative">
-            <div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#7c3aed;color:#fff;font-size:10px;font-weight:600;padding:2px 10px;border-radius:20px;white-space:nowrap">MOST POPULAR</div>
-            <div style="font-size:13px;font-weight:600;color:#7c3aed">Pro</div>
-            <div style="font-size:22px;font-weight:700;color:var(--text)">€9.99</div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px">/ month</div>
-            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
-            <div style="font-size:12px;color:var(--text2);line-height:1.7">
-              ✓ 2M tokens / month<br>
-              ✓ Claude Sonnet 4.5<br>
-              ✓ GPT-4o Mini<br>
-              ✓ Gemini 2.0 Flash<br>
-              ✓ Llama 70B, DeepSeek
-            </div>
-            <button class="btn primary" style="margin-top:auto;font-size:12px;background:#7c3aed;border-color:#7c3aed" onclick="cloudUpgrade('pro')">Upgrade to Pro</button>
-          </div>
-          <!-- Business -->
-          <div style="border:1px solid var(--border);border-radius:10px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:6px">
-            <div style="font-size:13px;font-weight:600;color:var(--text)">Business</div>
-            <div style="font-size:22px;font-weight:700;color:var(--text)">€20</div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px">/ month</div>
-            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
-            <div style="font-size:12px;color:var(--text2);line-height:1.7">
-              ✓ 5M tokens / month<br>
-              ✓ GPT-4o<br>
-              ✓ Claude Haiku 3.5<br>
-              ✓ Gemini 2.5 Flash<br>
-              ✓ Mistral Large, Qwen, R1
-            </div>
-            <button class="btn primary" style="margin-top:auto;font-size:12px" onclick="cloudUpgrade('business')">Upgrade</button>
-          </div>
-          <!-- Enterprise -->
-          <div style="border:1px solid var(--border);border-radius:10px;padding:16px;background:var(--bg2);display:flex;flex-direction:column;gap:6px">
-            <div style="font-size:13px;font-weight:600;color:#0891b2">Enterprise</div>
-            <div style="font-size:22px;font-weight:700;color:var(--text)">€150</div>
-            <div style="font-size:11px;color:var(--text3);margin-bottom:4px">/ month</div>
-            <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
-            <div style="font-size:12px;color:var(--text2);line-height:1.7">
-              ✓ 15M tokens / month<br>
-              ✓ Claude Opus 4.5<br>
-              ✓ OpenAI o3, o4-mini<br>
-              ✓ Gemini 2.5 Pro<br>
-              ✓ Grok 3, Sonnet 4.7
-            </div>
-            <button class="btn primary" style="margin-top:auto;font-size:12px;background:#0891b2;border-color:#0891b2" onclick="cloudUpgrade('enterprise')">Upgrade</button>
-          </div>
-        </div>
-
-        <p style="font-size:11px;color:var(--text3);text-align:center">
-          Payments processed securely by Stripe. Cancel anytime. Token limits reset on the 1st of each month.
-        </p>
-      </div>
-    </div>
-
-    <!-- ── Cloud chat screen (paid users) ───────────────────── -->
-    <div id="cloud-chat-screen" style="display:none;flex-direction:column;flex:1;overflow:hidden;height:calc(100% - 49px)">
-      <!-- model selector bar -->
-      <div style="border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap">
-        <div class="dd-wrap">
-          <button class="ctrl-btn" id="cloud-model-btn" onclick="toggleDD('cloud-model')" style="font-size:12px">
-            <span id="cloud-model-lbl">Select model</span>
-            <svg viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5" style="width:10px;height:10px;flex-shrink:0"><path d="M1 1l4 4 4-4"/></svg>
-          </button>
-          <div class="dd-menu" id="cloud-model-dd" style="min-width:240px;max-height:320px;overflow-y:auto"></div>
-        </div>
-        <div style="flex:1"></div>
-        <span style="font-size:11px;color:var(--text3)" id="cloud-usage-lbl">Add provider keys in the model menu</span>
-      </div>
-      <!-- messages -->
-      <div class="canvas" id="cloud-canvas" style="flex:1">
-        <div class="welcome" id="cloud-welcome">
-                    <div class="welcome-title">Cloud Models</div>
-          <div class="welcome-sub">Bring your own key: pick a model above, add your provider API key, and start typing. Keys stay on this machine.</div>
-        </div>
-        <div class="msgs" id="cloud-msgs" style="display:none"></div>
-      </div>
-      <!-- input -->
-      <div class="input-zone">
-        <div class="input-box">
-          <div class="text-row">
-            <textarea class="inp" id="cloud-inp" rows="1" placeholder="Write a message…"
-              oninput="autoSize(this)" onkeydown="onCloudKey(event)"></textarea>
-            <button class="send-btn" id="cloud-send-btn" onclick="sendCloudMsg()">
-              <svg id="cloud-send-icon" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.5 2L14.5 8L1.5 14L1.5 9.5L10 8L1.5 6.5Z"/></svg>
-              <svg id="cloud-stop-icon" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" style="display:none"><rect x="2" y="2" width="10" height="10" rx="1.5"/></svg>
-            </button>
-          </div>
-          <div class="controls-row">
-            <span style="font-size:11px;color:var(--text3)">Responses generated via Vortelio Cloud.</span>
-            <div style="margin-left:auto;font-size:12px;color:var(--text3)">send · Shift+newline</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- TOOLS PANEL -->
   <div class="panel" id="ws-tools">
     <div class="tools-layout">
@@ -2461,32 +2260,33 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
 
       <!-- ── RAG ── -->
       <div id="tool-rag" class="tool-tab-content">
-        <div class="panel-title">RAG — Retrieval Augmented Generation</div>
+        <div class="panel-title" style="margin-bottom:6px">Ask your documents</div>
+        <p style="font-size:13px;color:var(--text2);margin:0 0 20px;line-height:1.5">Save texts in a collection, then find the passages that answer a question (RAG). To chat about one file, attach it in the chat instead.</p>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px">
           <div>
-            <div style="font-weight:500;margin-bottom:12px;font-size:14px">Ingest Documents</div>
+            <div style="font-weight:500;margin-bottom:12px;font-size:14px">1. Add a document</div>
             <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Embed model</label>
             <select id="rag-ingest-model" class="tool-input" style="width:100%;margin-bottom:10px"></select>
-            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Collection name</label>
+            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Collection</label>
             <input id="rag-collection" class="tool-input" placeholder="default" style="width:100%;margin-bottom:10px">
             <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Document text</label>
             <textarea id="rag-docs" class="tool-input" rows="6" placeholder="Paste document text here..." style="width:100%;margin-bottom:10px;resize:vertical"></textarea>
-            <button class="btn primary" onclick="ragIngest()">Ingest</button>
+            <button class="btn primary" onclick="ragIngest()">Add</button>
             <div id="rag-ingest-result" style="margin-top:10px;font-size:13px"></div>
           </div>
           <div>
-            <div style="font-weight:500;margin-bottom:12px;font-size:14px">Query Collection</div>
+            <div style="font-weight:500;margin-bottom:12px;font-size:14px">2. Ask a question</div>
             <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Embed model</label>
             <select id="rag-query-model" class="tool-input" style="width:100%;margin-bottom:10px"></select>
-            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Collection name</label>
+            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Collection</label>
             <input id="rag-query-collection" class="tool-input" placeholder="default" style="width:100%;margin-bottom:10px">
-            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Query</label>
+            <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Question</label>
             <textarea id="rag-query-text" class="tool-input" rows="3" placeholder="Ask something..." style="width:100%;margin-bottom:10px;resize:vertical"></textarea>
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-              <label style="font-size:12px;color:var(--text3)">Top-K</label>
+              <label style="font-size:12px;color:var(--text3)">Results</label>
               <input id="rag-topk" class="tool-input" type="number" value="5" min="1" max="20" style="width:70px">
             </div>
-            <button class="btn primary" onclick="ragQuery()">Query</button>
+            <button class="btn primary" onclick="ragQuery()">Search</button>
             <div id="rag-query-result" style="margin-top:10px"></div>
           </div>
         </div>
@@ -2667,34 +2467,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
   <div class="settings-body">
 
     <!-- Remote Server -->
-    <div class="settings-section" id="lan-settings">
-      <div class="settings-section-title">Remote Server</div>
-      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.5">
-        Run <code>vortelio serve --remote</code> on the other PC. Use HTTP only on a trusted LAN. The key stays in this tab. Remote chat sends the conversation without tools or personal instructions.
-      </div>
-      <div style="margin-bottom:10px">
-        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server URL</label>
-        <input id="remote-url-input" type="url" placeholder="http://192.168.1.100:11500"
-          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
-          oninput="remoteSettingsChanged()">
-      </div>
-      <div style="margin-bottom:12px">
-        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server key</label>
-        <input autocomplete="off" id="remote-key-input" type="password" placeholder="Bearer token..."
-          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
-          oninput="remoteSettingsChanged()">
-      </div>
-      <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">
-        <input type="checkbox" id="remote-cpu"> Use server CPU on next model load
-      </label>
-      <div style="display:flex;gap:8px">
-        <button class="btn primary" onclick="saveRemoteSettings()" style="flex:1">Test &amp; connect</button>
-        <button class="btn" onclick="clearRemoteSettings()" style="flex:1">Clear (use local)</button>
-      </div>
-      <div role="status" id="remote-status" style="margin-top:8px;font-size:12px;color:var(--text3)"></div>
-    </div>
-
-    <!-- Appearance -->
     <div class="settings-section">
       <div class="settings-section-title">General</div>
       <div class="settings-row">
@@ -2838,6 +2610,34 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
     </div>
 
     <!-- Advanced (hidden by default) -->
+    <div class="settings-section" id="lan-settings">
+      <div class="settings-section-title">Remote Server</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;line-height:1.5">
+        Run <code>vortelio serve --remote</code> on the other PC. Use HTTP only on a trusted LAN. The key stays in this tab. Remote chat sends the conversation without tools or personal instructions.
+      </div>
+      <div style="margin-bottom:10px">
+        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server URL</label>
+        <input id="remote-url-input" type="url" placeholder="http://192.168.1.100:11500"
+          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
+          oninput="remoteSettingsChanged()">
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text3);display:block;margin-bottom:4px">Server key</label>
+        <input autocomplete="off" id="remote-key-input" type="password" placeholder="Bearer token..."
+          style="width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;box-sizing:border-box"
+          oninput="remoteSettingsChanged()">
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:13px">
+        <input type="checkbox" id="remote-cpu"> Use server CPU on next model load
+      </label>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" onclick="saveRemoteSettings()" style="flex:1">Test &amp; connect</button>
+        <button class="btn" onclick="clearRemoteSettings()" style="flex:1">Clear (use local)</button>
+      </div>
+      <div role="status" id="remote-status" style="margin-top:8px;font-size:12px;color:var(--text3)"></div>
+    </div>
+
+    <!-- Appearance -->
     <details class="settings-advanced" style="margin-top:6px">
     <summary style="cursor:pointer;font-size:13px;color:var(--text2);padding:8px 0;list-style:none">Advanced settings</summary>
 
@@ -3054,61 +2854,6 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
 
 <div class="toast" id="toast"></div>
 
-<!-- ── AUTH OVERLAY ──────────────────────────────────────── -->
-<div id="auth-overlay" style="display:none">
-  <div class="auth-card">
-    <div class="auth-logo">
-      <div class="auth-logo-mark">VT</div>
-      <span class="auth-title">Vortelio</span>
-    </div>
-    <div id="auth-offline-note" class="auth-error" style="display:none;margin:0 0 12px;font-size:12px;line-height:1.45"></div>
-    <!-- Login form -->
-    <div id="auth-login-form">
-      <div class="auth-field">
-        <label for="auth-email">Email</label>
-        <input type="email" id="auth-email" placeholder="name@example.com" autocomplete="email">
-      </div>
-      <div class="auth-field">
-        <label for="auth-pwd">Password</label>
-        <input type="password" id="auth-pwd" placeholder="••••••••" autocomplete="current-password"
-          onkeydown="if(event.key==='Enter')authLogin()">
-      </div>
-      <div class="auth-error" id="auth-err"></div>
-      <button class="auth-submit" onclick="authLogin()">Sign in</button>
-      <div class="auth-divider">or</div>
-      <button class="auth-google" onclick="authGoogle()">
-        <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-        Continue with Google
-      </button>
-      <div class="auth-toggle">Don't have an account? <a onclick="authShowRegister()">Register</a></div>
-    </div>
-    <!-- Register form -->
-    <div id="auth-register-form" style="display:none">
-      <div class="auth-field">
-        <label>Name</label>
-        <input type="text" id="auth-name" placeholder="Your name">
-      </div>
-      <div class="auth-field">
-        <label>Email</label>
-        <input type="email" id="auth-reg-email" placeholder="name@example.com">
-      </div>
-      <div class="auth-field">
-        <label>Password (min. 8 characters)</label>
-        <input type="password" id="auth-reg-pwd" placeholder="••••••••"
-          onkeydown="if(event.key==='Enter')authRegister()">
-      </div>
-      <div class="auth-error" id="auth-reg-err"></div>
-      <button class="auth-submit" onclick="authRegister()">Create account</button>
-      <div class="auth-toggle">Already have an account? <a onclick="authShowLogin()">Sign in</a></div>
-    </div>
-  </div>
-</div>
-
-
-
-
-
-
 <!-- ── Agent config popover ── -->
 <div class="agent-pop" id="agent-pop">
   <h4>Agentic capabilities</h4>
@@ -3204,71 +2949,50 @@ svg.ic { width: 18px; height: 18px; flex-shrink: 0; }
       <h3 style="margin:0">Add cloud model</h3>
       <button class="btn" onclick="closeAddCloudModel()">✕</button>
     </div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Usa modelli via API (BYOK). La chiave resta solo sul tuo computer. I modelli aggiunti appaiono nel selettore in Assistant e Agent.</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:14px">Use models through an API with your own key. The key stays on this computer. Added models show up in the model picker.</div>
 
     <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Provider</label>
     <select id="ac-provider" class="tool-input" style="width:100%;margin-bottom:12px" onchange="acProviderChanged()"></select>
 
     <div id="ac-custom-fields" style="display:none">
-      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Nome (a tua scelta)</label>
-      <input id="ac-name" class="tool-input" placeholder="es. Server di casa / Vast.ai" style="width:100%;margin-bottom:12px">
-      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Indirizzo server (OpenAI/Ollama compatibile)</label>
-      <input id="ac-baseurl" class="tool-input" placeholder="es. http://192.168.1.50:11434  oppure  https://host-vast:porta/v1" style="width:100%;margin-bottom:4px">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:12px">Accetta IP:porta, .../v1 o l'URL completo. Per Ollama remoto basta http://IP:11434</div>
-      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Formato API</label>
+      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Name (your choice)</label>
+      <input id="ac-name" class="tool-input" placeholder="e.g. Home server / Vast.ai" style="width:100%;margin-bottom:12px">
+      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Server address (OpenAI/Ollama compatible)</label>
+      <input id="ac-baseurl" class="tool-input" placeholder="e.g. http://192.168.1.50:11434  or  https://host:port/v1" style="width:100%;margin-bottom:4px">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:12px">Accepts IP:port, .../v1 or the full URL. For a remote Ollama, http://IP:11434 is enough</div>
+      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">API format</label>
       <select id="ac-format" class="tool-input" style="width:100%;margin-bottom:12px">
-        <option value="openai">OpenAI-compatibile (/v1/chat/completions) — LM Studio, vLLM, LiteLLM, Ollama…</option>
-        <option value="anthropic">Anthropic-compatibile (/v1/messages)</option>
+        <option value="openai">OpenAI-compatible (/v1/chat/completions) — LM Studio, vLLM, LiteLLM, Ollama…</option>
+        <option value="anthropic">Anthropic-compatible (/v1/messages)</option>
       </select>
     </div>
 
-    <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Tipo</label>
+    <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Type</label>
     <select id="ac-type" class="tool-input" style="width:100%;margin-bottom:12px" onchange="acTypeChanged()">
-      <option value="llm">LLM (chat / testo)</option>
-      <option value="image">Immagini</option>
-      <option value="audio">Audio (voce)</option>
+      <option value="llm">LLM (chat / text)</option>
+      <option value="image">Images</option>
+      <option value="audio">Audio (voice)</option>
       <option value="video">Video</option>
       <option value="3d">3D</option>
     </select>
 
-    <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Modello</label>
+    <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">Model</label>
     <select id="ac-model" class="tool-input" style="width:100%;margin-bottom:8px" onchange="acModelChanged()"></select>
-    <input id="ac-model-custom" class="tool-input" placeholder="ID modello (es. gpt-4.1, claude-opus-4)" style="width:100%;margin-bottom:12px;display:none">
+    <input id="ac-model-custom" class="tool-input" placeholder="Model ID (e.g. gpt-4.1, claude-opus-4)" style="width:100%;margin-bottom:12px;display:none">
 
     <label style="font-size:12px;font-weight:500;display:block;margin-bottom:4px">API key <span id="ac-key-note" style="color:var(--text3);font-weight:400"></span></label>
-    <textarea id="ac-key" class="tool-input" rows="1" placeholder="Incolla la tua API key" style="width:100%;margin-bottom:4px;min-height:36px;resize:vertical;font-family:var(--mono);font-size:12px" autocomplete="off"></textarea>
-    <div id="ac-key-multi" style="font-size:11px;color:var(--text3);margin-bottom:4px;display:none">Puoi inserire fino a 5 chiavi, <b>una per riga</b>: se una non funziona (limite/quota) passa automaticamente alla successiva.</div>
-    <a id="ac-key-link" href="#" target="_blank" style="font-size:11px;color:var(--accent);display:none">Dove trovo la chiave?</a>
+    <textarea id="ac-key" class="tool-input" rows="1" placeholder="Paste your API key" style="width:100%;margin-bottom:4px;min-height:36px;resize:vertical;font-family:var(--mono);font-size:12px" autocomplete="off"></textarea>
+    <div id="ac-key-multi" style="font-size:11px;color:var(--text3);margin-bottom:4px;display:none">You can enter up to 5 keys, <b>one per line</b>: if one fails (limit/quota) the next one is used automatically.</div>
+    <a id="ac-key-link" href="#" target="_blank" style="font-size:11px;color:var(--accent);display:none">Where do I find the key?</a>
 
     <div style="display:flex;gap:8px;margin-top:16px">
-      <button class="btn primary" style="flex:1" onclick="saveAddCloudModel()">Aggiungi</button>
-      <button class="btn" onclick="closeAddCloudModel()">Annulla</button>
+      <button class="btn primary" style="flex:1" onclick="saveAddCloudModel()">Add</button>
+      <button class="btn" onclick="closeAddCloudModel()">Cancel</button>
     </div>
   </div>
 </div>
 
 <script>
-// ── Firebase globals ───────────────────────────────────────────────────────
-var _fbApp = null, _fbAuth = null, _fbUser = null, _fbIdToken = null, _fbProfile = null;
-
-// ── Remote server fetch interceptor ──────────────────────────────────────
-;(function() {
-  const _fetch = window.fetch.bind(window);
-  window.fetch = function(url, opts) {
-    opts = opts || {};
-    if (typeof url === 'string' && (url.startsWith('/api') || url.startsWith('/v1'))) {
-      // Inject Firebase ID token for auth-protected endpoints
-      if (_fbIdToken && (url.includes('/api/user') || url.includes('/api/chats') ||
-          url.includes('/api/proxy') || url.includes('/api/stripe'))) {
-        const headers = Object.assign({}, opts.headers || {});
-        headers['X-Firebase-Token'] = _fbIdToken;
-        opts = Object.assign({}, opts, { headers });
-      }
-    }
-    return _fetch(url, opts);
-  };
-})();
-
 // ── Internazionalizzazione (i18n) ─────────────────────────────────────────
 
 const LANGS = {
@@ -3381,17 +3105,6 @@ const LANGS = {
     cloudTitle: 'Cloud Models',
     // Settings
     settingsModels: 'modelli',
-    // Auth
-    authLogin: 'Accedi',
-    authRegister: 'Crea account',
-    authLogout: 'Esci',
-    authEmail: 'Email',
-    authPassword: 'Password',
-    authName: 'Nome',
-    authGoogle: 'Continua con Google',
-    authSkip: 'Continua senza account →',
-    authToggleRegister: 'Non hai un account? Registrati',
-    authToggleLogin: 'Hai già un account? Accedi',
     // Agent chat panel
     agentBack: 'Agenti',
     agentChatTitle: 'Chat agente',
@@ -3433,7 +3146,6 @@ const LANGS = {
     personalInfo: 'Informazioni personali (memoria)',
     personalInfoDesc: 'Cose che i modelli devono sapere SEMPRE, in ogni chat (nome, preferenze, contesto, stile di risposta…). Vengono aggiunte al prompt di sistema di ogni conversazione.',
     personalInfoPh: 'Es. Mi chiamo Paolo, sviluppo Vortelio. Rispondi in italiano, conciso. Uso una GTX 1650…',
-    signInRegister: 'Accedi / Registrati',
     newTab: 'Nuova chat',
     newTabTitle: 'Nuova scheda',
     codePreview: 'Anteprima',
@@ -3451,7 +3163,6 @@ const LANGS = {
     addPane: '＋ Pannello',
     removePane: '－ Pannello',
     splitHint: 'Chat affiancate e indipendenti — scrivi in tutte contemporaneamente',
-    offlineAuth: 'Nessuna connessione: l\'accesso non è disponibile. Puoi continuare senza account — tutto funziona in locale.',
     copyReply: 'Copia la risposta',
     regenerate: 'Rigenera la risposta',
     editQuestion: 'Modifica la domanda',
@@ -3565,17 +3276,6 @@ const LANGS = {
     cloudTitle: 'Cloud Models',
     // Settings
     settingsModels: 'models',
-    // Auth
-    authLogin: 'Sign in',
-    authRegister: 'Create account',
-    authLogout: 'Sign out',
-    authEmail: 'Email',
-    authPassword: 'Password',
-    authName: 'Name',
-    authGoogle: 'Continue with Google',
-    authSkip: 'Continue without account →',
-    authToggleRegister: "Don't have an account? Register",
-    authToggleLogin: 'Already have an account? Sign in',
     // Agent chat panel
     agentBack: 'Agents',
     agentChatTitle: 'Agent chat',
@@ -3617,7 +3317,6 @@ const LANGS = {
     personalInfo: 'Personal info (memory)',
     personalInfoDesc: 'Things every model should ALWAYS know, in every chat (name, preferences, context, answer style…). Added to the system prompt of every conversation.',
     personalInfoPh: 'E.g. My name is Paolo, I build Vortelio. Answer concisely. I use a GTX 1650…',
-    signInRegister: 'Sign in / Register',
     newTab: 'New chat',
     newTabTitle: 'New tab',
     codePreview: 'Preview',
@@ -3635,7 +3334,6 @@ const LANGS = {
     addPane: '＋ Pane',
     removePane: '－ Pane',
     splitHint: 'Independent chats side by side — type in all of them at once',
-    offlineAuth: 'No internet connection: sign-in is unavailable. You can continue without an account — everything works locally.',
     copyReply: 'Copy the reply',
     regenerate: 'Regenerate the reply',
     editQuestion: 'Edit the question',
@@ -3662,12 +3360,16 @@ function setLang(lang) {
 // ── Italian for the newer parts of the interface ──────────────────────────
 // Exact English phrases → Italian, applied to the app panels (never to chat
 // messages or model cards) and kept up to date as they re-render.
-const IT_PHRASES = {"Tools": "Strumenti", "Web search": "Ricerca web", "Look things up online": "Cerca informazioni online", "Think first": "Ragiona prima", "Reason step by step before answering": "Ragiona passo passo prima di rispondere", "Files & calculator": "File e calcolatrice", "Read files, do maths": "Legge file, fa calcoli", "Create media": "Crea contenuti", "Images, video, audio and 3D": "Immagini, video, audio e 3D", "Private chat": "Chat privata", "Not saved to history": "Non salvata nella cronologia", "How the agent works": "Come lavora l'agente", "Developer": "Sviluppatore", "Read, edit and run code in a folder": "Legge, modifica ed esegue codice in una cartella", "Autonomous": "Autonomo", "Keeps going until the goal is reached": "Continua finché non raggiunge l'obiettivo", "Skills": "Abilità", "Connectors (MCP)": "Connettori (MCP)", "Add a cloud model": "Aggiungi un modello cloud", "Run on": "Esegui su", "Permissions": "Permessi", "Plan": "Piano", "Ask": "Chiedi", "Auto": "Auto", "Reads and proposes, changes nothing": "Legge e propone, non modifica nulla", "Asks before anything risky": "Chiede prima di ogni azione rischiosa", "Runs without asking": "Agisce senza chiedere", "Web": "Web", "Think": "Ragiona", "Media": "Contenuti", "Private": "Privata", "Connectors": "Connettori", "Choose folder": "Scegli cartella", "Turn off": "Disattiva", "Search models": "Cerca modelli", "On this computer": "Su questo computer", "Hide": "Nascondi", "Show": "Mostra", "Manage models": "Gestisci modelli", "Download more": "Scarica altri", "Eject": "Espelli", "Loaded": "Caricato", "Loading…": "Caricamento…", "No model matches.": "Nessun modello corrisponde.", "No models installed yet.": "Nessun modello installato.", "Download a model": "Scarica un modello", "Loaded and ready": "Caricato e pronto", "Loading the model…": "Caricamento del modello…", "Cloud model": "Modello cloud", "Not loaded — it loads when you pick it or send a message": "Non caricato: si carica quando lo scegli o invii un messaggio", "Model ejected — memory freed": "Modello espulso: memoria liberata", "My models": "I miei modelli", "Chat": "Chat", "Images": "Immagini", "Video": "Video", "Audio & speech": "Audio e voce", "3D": "3D", "Open": "Apri", "More": "Altro", "Details": "Dettagli", "Rename": "Rinomina", "Set as default": "Imposta come predefinito", "Remove as default": "Togli come predefinito", "Compress (quantize)": "Comprimi (quantizza)", "Add vision": "Aggiungi visione", "Remove…": "Rimuovi…", "Default": "Predefinito", "Add cloud model": "Aggiungi modello cloud", "Download models": "Scarica modelli", "Fits in memory": "Entra in memoria", "Recommended": "Consigliati", "Hugging Face": "Hugging Face", "Search recommended models": "Cerca tra i consigliati", "Install from a link": "Installa da un link", "All types": "Tutti i tipi", "Best match": "Più pertinenti", "Most downloaded": "Più scaricati", "Most liked": "Più apprezzati", "Trending": "Di tendenza", "Recently updated": "Aggiornati di recente", "Any size": "Qualsiasi dimensione", "Up to 3B": "Fino a 3B", "Up to 8B": "Fino a 8B", "Up to 14B": "Fino a 14B", "Up to 34B": "Fino a 34B", "Over 34B": "Oltre 34B", "GGUF only": "Solo GGUF", "Fits my PC": "Adatti al mio PC", "Pick a model to see its description and the files you can download.": "Scegli un modello per vederne la descrizione e i file da scaricare.", "Searching Hugging Face…": "Cerco su Hugging Face…", "No model matches these filters.": "Nessun modello con questi filtri.", "Open on Hugging Face": "Apri su Hugging Face", "Download": "Scarica", "Model card": "Scheda del modello", "Installed": "Installato", "Starting…": "Avvio…", "Fits": "Ci sta", "Tight fit": "Al limite", "Too big": "Troppo grande", "Includes a vision projector: it is downloaded too, so the model can read images.": "Include un proiettore visivo: viene scaricato anche lui, così il modello può leggere le immagini.", "This repository has no description.": "Questo repository non ha una descrizione.", "Describe the image you want…": "Descrivi l'immagine che vuoi…", "Describe the video you want…": "Descrivi il video che vuoi…", "Generate": "Genera", "Generating": "Generazione", "Settings": "Impostazioni", "Square": "Quadrato", "Portrait": "Verticale", "Landscape": "Orizzontale", "Wide": "Panoramico", "More image models": "Altri modelli per immagini", "More video models": "Altri modelli video", "Avoid": "Da evitare", "Steps": "Passi", "Guidance": "Guida", "Seed": "Seed", "random": "casuale", "Length": "Durata", "Start from a picture": "Parti da una foto", "Stop": "Ferma", "Remove": "Rimuovi", "Empty fields use the values this model was made for. The same seed and prompt give the same image.": "I campi vuoti usano i valori per cui è stato creato il modello. Stesso seed e stessa descrizione danno la stessa immagine.", "Image studio": "Studio immagini", "Video studio": "Studio video", "Audio studio": "Studio audio", "Speak": "Voce", "Clone a voice": "Clona una voce", "Edit speech": "Modifica parlato", "Music": "Musica", "Sound effects": "Effetti sonori", "Separate tracks": "Separa tracce", "Transcribe": "Trascrivi", "Type what the voice should say…": "Scrivi cosa deve dire la voce…", "Ctrl+Enter to generate.": "Ctrl+Invio per generare.", "More models for this": "Altri modelli per questo", "English descriptions work best. Instrumental only.": "Le descrizioni in inglese funzionano meglio. Solo strumentale.", "English descriptions work best.": "Le descrizioni in inglese funzionano meglio.", "Working": "In corso", "Upload audio": "Carica audio", "● Record": "● Registra", "■ Stop recording": "■ Ferma registrazione", "Keep the model loaded": "Tieni il modello caricato", "The chat model loads when you pick it and stays ready between messages. The image, video and audio studios still borrow the GPU when they need it.": "Il modello della chat si carica quando lo scegli e resta pronto tra un messaggio e l'altro. Gli studi immagini, video e audio usano comunque la GPU quando serve.", "Until I eject it": "Finché non lo espello", "1 hour idle": "1 ora di inattività", "30 minutes idle": "30 minuti di inattività", "5 minutes idle": "5 minuti di inattività", "System": "Sistema", "Follows your system unless you pick one": "Segue il sistema se non ne scegli uno", "Manage, load and set defaults": "Gestisci, carica e imposta i predefiniti", "Reinstall Vortelio": "Reinstalla Vortelio", "Knowledge": "Conoscenza", "Documents (RAG)": "Documenti (RAG)", "Summarize": "Riassumi", "Try models": "Prova i modelli", "Compare side by side": "Confronta affiancati", "Structured output": "Output strutturato", "Reasoning": "Ragionamento", "Model router": "Instradamento modelli", "Manage": "Gestione", "Loaded models": "Modelli caricati", "Inspect a GGUF": "Ispeziona un GGUF", "Import from Ollama": "Importa da Ollama", "Integrations": "Integrazioni", "Webhooks": "Webhook", "Activity log": "Registro attività", "Checking what is installed on this computer…": "Controllo cosa è installato su questo computer…", "Best choice": "Consigliato", "Pictures from a description — generated on your computer, offline.": "Immagini da una descrizione, generate sul tuo computer, offline.", "Short clips from a description or a picture — generated on your computer, offline.": "Brevi clip da una descrizione o da una foto, generate sul tuo computer, offline.", "Voices, music and sound — all generated on your computer, no Python needed.": "Voci, musica e suoni, tutto generato sul tuo computer, senza Python.", "Describe the music — e.g. calm lo-fi piano with soft drums, 80 bpm": "Descrivi la musica, es. piano lo-fi rilassato con batteria leggera, 80 bpm", "Describe the sound — e.g. heavy rain on a tin roof with distant thunder": "Descrivi il suono, es. pioggia forte su un tetto di lamiera con tuoni lontani", "Search Hugging Face — e.g. qwen 3.5, gemma 4, flux": "Cerca su Hugging Face, es. qwen 3.5, gemma 4, flux", "Audio & music": "Audio e musica", "Advanced": "Avanzate", "Skills & agent": "Abilità e agente", "External tools (MCP)": "Strumenti esterni (MCP)", "AI agents": "Agenti IA", "Advanced tools": "Strumenti avanzati", "Downloads": "Download", "Recent chats": "Chat recenti", "Sign out": "Esci", "Assistant": "Assistente", "Agent": "Agente", "Save": "Salva", "Install a model for this. It downloads in the background (Downloads panel) and runs offline afterwards.": "Installa un modello per questa funzione. Si scarica in background (pannello Download) e poi funziona offline.", "Install": "Installa", "Not installed": "Non installato", "Start": "Avvia", "Refresh": "Aggiorna", "Cloud models": "Modelli cloud", "‹ All providers": "‹ Tutti i provider", "Use models from providers with your own API key. Keys stay on this computer.": "Usa i modelli dei provider con la tua API key. Le chiavi restano su questo computer.", "Chat models": "Modelli chat", "Your own server": "Il tuo server", "Images, audio and video": "Immagini, audio e video", "Any OpenAI- or Anthropic-compatible endpoint (LM Studio, vLLM, Ollama…)": "Qualsiasi endpoint compatibile OpenAI o Anthropic (LM Studio, vLLM, Ollama…)", "Connected": "Connesso", "Not connected": "Non connesso", "Paste an API key to connect.": "Incolla una API key per connetterti.", "Get a key": "Prendi una chiave", "Replace the key": "Sostituisci la chiave", "API key": "API key", "Connect": "Connetti", "Backup keys": "Chiavi di riserva", "Models in your picker": "Modelli nel tuo selettore", "Disconnect": "Disconnetti", "Checking the key and listing the models…": "Verifico la chiave e carico i modelli…", "Name": "Nome", "Address": "Indirizzo", "API format": "Formato API", "Model ID": "ID modello", "(only if the server asks for one)": "(solo se il server la richiede)", "A model server on your network or rented GPU, speaking the OpenAI or Anthropic API.": "Un server di modelli nella tua rete o su una GPU noleggiata, con API OpenAI o Anthropic.", "General": "Generale", "Shortcuts": "Scorciatoie", "Default models": "Modelli predefiniti", "Updates": "Aggiornamenti", "Theme": "Tema", "Language": "Lingua", "Interface language": "Lingua dell'interfaccia", "Auto-update": "Aggiornamento automatico", "Context window": "Finestra di contesto", "Audio": "Audio", "The assistant couldn't start. It may still be loading the model — wait a few seconds and try again, or pick another assistant.": "L'assistente non è partito. Forse sta ancora caricando il modello: aspetta qualche secondo e riprova, o scegli un altro modello.", "This cloud model needs an API key. Add it in Cloud models (model menu → Cloud models).": "Questo modello cloud ha bisogno di una API key. Aggiungila in Modelli cloud (menu del modello → Modelli cloud).", "This assistant can't use tools. Pick a newer model, or it will just chat normally.": "Questo modello non usa strumenti. Scegline uno più recente, oppure risponderà senza strumenti.", "This model can't run here: it needs a different engine or is too big for this computer. Pick a smaller model, or update llama.cpp in Downloads → Engines.": "Questo modello non può girare qui: serve un altro motore o è troppo grande per questo computer. Scegline uno più piccolo o aggiorna llama.cpp in Download → Motori.", "Can't reach the assistant. Make sure Vortelio is running, then try again.": "Assistente non raggiungibile. Controlla che Vortelio sia in esecuzione e riprova.", "Not enough memory to run this model. Try a smaller assistant, or switch to CPU.": "Memoria insufficiente per questo modello. Prova un modello più piccolo o passa alla CPU.", "That model isn't installed. Download one from Download models.": "Questo modello non è installato. Scaricane uno da Scarica modelli.", "Something went wrong.": "Qualcosa è andato storto.", "Installed — find it in My models": "Installato: lo trovi in I miei modelli", "Queued": "In coda", "Send now": "Invia ora", "Edit": "Modifica", "Stop the current answer and send this now": "Ferma la risposta in corso e invia subito questo", "Write the next message — Enter adds it to the queue": "Scrivi il prossimo messaggio: Invio lo mette in coda", "This model can't search the web": "Questo modello non può cercare sul web", "Context": "Contesto", "Waiting for GPU memory": "In attesa di memoria GPU", "Waiting for GPU": "In attesa della GPU", "is using it. Your message is queued and starts as soon as it finishes.": "la sta usando. Il messaggio è in coda e parte appena finisce.", "Running now": "In esecuzione", "What is running now": "Cosa è in esecuzione", "Nothing is running.": "Niente in esecuzione.", "tasks running": "attività in corso", "another job": "un altro lavoro", "Transcription": "Trascrizione", "Transcribing": "Trascrive", "Speech": "Voce", "Speaking": "Parla", "Embeddings": "Embedding", "Embedding": "Calcola embedding", "Image": "Immagine", "Drawing": "Disegna", "Rendering video": "Genera video", "Generating audio": "Genera audio", "GPU": "GPU"};
-const IT_PATTERNS = [["^(\\d+) models \u00b7 (.+) on disk$", "$1 modelli \u00b7 $2 su disco"], ["^Cloud \u00b7 (\\d+)$", "Cloud \u00b7 $1"], ["^This computer: (\\d+) GB RAM \u00b7 (\\d+) GB GPU$", "Questo computer: $1 GB di RAM \u00b7 $2 GB di GPU"], ["^This computer: (\\d+) GB RAM$", "Questo computer: $1 GB di RAM"]].map(([re, to]) => [new RegExp(re), to]);
+const IT_PHRASES = {"image→3D mesh in seconds (needs Python)": "da immagine a mesh 3D in pochi secondi (serve Python)", "Update": "Aggiorna", "Review code for bugs, security and clarity.": "Controlla bug, sicurezza e chiarezza del codice.", "Break a task into a concrete, ordered plan before acting.": "Divide un compito in un piano ordinato prima di agire.", "Search the web, cross-check sources, and cite links.": "Cerca sul web, confronta le fonti e cita i link.", "Tools": "Strumenti", "Web search": "Ricerca web", "Look things up online": "Cerca informazioni online", "Think first": "Ragiona prima", "Reason step by step before answering": "Ragiona passo passo prima di rispondere", "Files & calculator": "File e calcolatrice", "Read files, do maths": "Legge file, fa calcoli", "Create media": "Crea contenuti", "Images, video, audio and 3D": "Immagini, video, audio e 3D", "Private chat": "Chat privata", "Not saved to history": "Non salvata nella cronologia", "How the agent works": "Come lavora l'agente", "Developer": "Sviluppatore", "Read, edit and run code in a folder": "Legge, modifica ed esegue codice in una cartella", "Autonomous": "Autonomo", "Keeps going until the goal is reached": "Continua finché non raggiunge l'obiettivo", "Skills": "Abilità", "Connectors (MCP)": "Connettori (MCP)", "Add a cloud model": "Aggiungi un modello cloud", "Run on": "Esegui su", "Permissions": "Permessi", "Plan": "Piano", "Ask": "Chiedi", "Auto": "Auto", "Reads and proposes, changes nothing": "Legge e propone, non modifica nulla", "Asks before anything risky": "Chiede prima di ogni azione rischiosa", "Runs without asking": "Agisce senza chiedere", "Web": "Web", "Think": "Ragiona", "Media": "Contenuti", "Private": "Privata", "Connectors": "Connettori", "Choose folder": "Scegli cartella", "Turn off": "Disattiva", "Search models": "Cerca modelli", "On this computer": "Su questo computer", "Hide": "Nascondi", "Show": "Mostra", "Manage models": "Gestisci modelli", "Download more": "Scarica altri", "Eject": "Espelli", "Loaded": "Caricato", "Loading…": "Caricamento…", "No model matches.": "Nessun modello corrisponde.", "No models installed yet.": "Nessun modello installato.", "Download a model": "Scarica un modello", "Loaded and ready": "Caricato e pronto", "Loading the model…": "Caricamento del modello…", "Cloud model": "Modello cloud", "Not loaded — it loads when you pick it or send a message": "Non caricato: si carica quando lo scegli o invii un messaggio", "Model ejected — memory freed": "Modello espulso: memoria liberata", "My models": "I miei modelli", "Chat": "Chat", "Images": "Immagini", "Video": "Video", "Audio & speech": "Audio e voce", "3D": "3D", "Open": "Apri", "More": "Altro", "Details": "Dettagli", "Rename": "Rinomina", "Set as default": "Imposta come predefinito", "Remove as default": "Togli come predefinito", "Compress (quantize)": "Comprimi (quantizza)", "Add vision": "Aggiungi visione", "Remove…": "Rimuovi…", "Default": "Predefinito", "Add cloud model": "Aggiungi modello cloud", "Download models": "Scarica modelli", "Fits in memory": "Entra in memoria", "Recommended": "Consigliati", "Hugging Face": "Hugging Face", "Search recommended models": "Cerca tra i consigliati", "Install from a link": "Installa da un link", "All types": "Tutti i tipi", "Best match": "Più pertinenti", "Most downloaded": "Più scaricati", "Most liked": "Più apprezzati", "Trending": "Di tendenza", "Recently updated": "Aggiornati di recente", "Any size": "Qualsiasi dimensione", "Up to 3B": "Fino a 3B", "Up to 8B": "Fino a 8B", "Up to 14B": "Fino a 14B", "Up to 34B": "Fino a 34B", "Over 34B": "Oltre 34B", "GGUF only": "Solo GGUF", "Fits my PC": "Adatti al mio PC", "Pick a model to see its description and the files you can download.": "Scegli un modello per vederne la descrizione e i file da scaricare.", "Searching Hugging Face…": "Cerco su Hugging Face…", "No model matches these filters.": "Nessun modello con questi filtri.", "Open on Hugging Face": "Apri su Hugging Face", "Download": "Scarica", "Model card": "Scheda del modello", "Installed": "Installato", "Starting…": "Avvio…", "Fits": "Ci sta", "Tight fit": "Al limite", "Too big": "Troppo grande", "Includes a vision projector: it is downloaded too, so the model can read images.": "Include un proiettore visivo: viene scaricato anche lui, così il modello può leggere le immagini.", "This repository has no description.": "Questo repository non ha una descrizione.", "Describe the image you want…": "Descrivi l'immagine che vuoi…", "Describe the video you want…": "Descrivi il video che vuoi…", "Generate": "Genera", "Generating": "Generazione", "Settings": "Impostazioni", "Square": "Quadrato", "Portrait": "Verticale", "Landscape": "Orizzontale", "Wide": "Panoramico", "More image models": "Altri modelli per immagini", "More video models": "Altri modelli video", "Avoid": "Da evitare", "Steps": "Passi", "Guidance": "Guida", "Seed": "Seed", "random": "casuale", "Length": "Durata", "Start from a picture": "Parti da una foto", "Stop": "Ferma", "Remove": "Rimuovi", "Empty fields use the values this model was made for. The same seed and prompt give the same image.": "I campi vuoti usano i valori per cui è stato creato il modello. Stesso seed e stessa descrizione danno la stessa immagine.", "Image studio": "Studio immagini", "Video studio": "Studio video", "Audio studio": "Studio audio", "Speak": "Voce", "Clone a voice": "Clona una voce", "Edit speech": "Modifica parlato", "Music": "Musica", "Sound effects": "Effetti sonori", "Separate tracks": "Separa tracce", "Transcribe": "Trascrivi", "Type what the voice should say…": "Scrivi cosa deve dire la voce…", "Ctrl+Enter to generate.": "Ctrl+Invio per generare.", "More models for this": "Altri modelli per questo", "English descriptions work best. Instrumental only.": "Le descrizioni in inglese funzionano meglio. Solo strumentale.", "English descriptions work best.": "Le descrizioni in inglese funzionano meglio.", "Working": "In corso", "Upload audio": "Carica audio", "● Record": "● Registra", "■ Stop recording": "■ Ferma registrazione", "Keep the model loaded": "Tieni il modello caricato", "The chat model loads when you pick it and stays ready between messages. The image, video and audio studios still borrow the GPU when they need it.": "Il modello della chat si carica quando lo scegli e resta pronto tra un messaggio e l'altro. Gli studi immagini, video e audio usano comunque la GPU quando serve.", "Until I eject it": "Finché non lo espello", "1 hour idle": "1 ora di inattività", "30 minutes idle": "30 minuti di inattività", "5 minutes idle": "5 minuti di inattività", "System": "Sistema", "Follows your system unless you pick one": "Segue il sistema se non ne scegli uno", "Manage, load and set defaults": "Gestisci, carica e imposta i predefiniti", "Reinstall Vortelio": "Reinstalla Vortelio", "Knowledge": "Conoscenza", "Documents (RAG)": "Documenti (RAG)", "Summarize": "Riassumi", "Try models": "Prova i modelli", "Compare side by side": "Confronta affiancati", "Structured output": "Output strutturato", "Reasoning": "Ragionamento", "Model router": "Instradamento modelli", "Manage": "Gestione", "Loaded models": "Modelli caricati", "Inspect a GGUF": "Ispeziona un GGUF", "Import from Ollama": "Importa da Ollama", "Integrations": "Integrazioni", "Webhooks": "Webhook", "Activity log": "Registro attività", "Checking what is installed on this computer…": "Controllo cosa è installato su questo computer…", "Best choice": "Consigliato", "Pictures from a description — generated on your computer, offline.": "Immagini da una descrizione, generate sul tuo computer, offline.", "Short clips from a description or a picture — generated on your computer, offline.": "Brevi clip da una descrizione o da una foto, generate sul tuo computer, offline.", "Voices, music and sound — all generated on your computer, no Python needed.": "Voci, musica e suoni, tutto generato sul tuo computer, senza Python.", "Describe the music — e.g. calm lo-fi piano with soft drums, 80 bpm": "Descrivi la musica, es. piano lo-fi rilassato con batteria leggera, 80 bpm", "Describe the sound — e.g. heavy rain on a tin roof with distant thunder": "Descrivi il suono, es. pioggia forte su un tetto di lamiera con tuoni lontani", "Search Hugging Face — e.g. qwen 3.5, gemma 4, flux": "Cerca su Hugging Face, es. qwen 3.5, gemma 4, flux", "Audio & music": "Audio e musica", "Advanced": "Avanzate", "Skills & agent": "Abilità e agente", "External tools (MCP)": "Strumenti esterni (MCP)", "AI agents": "Agenti IA", "Advanced tools": "Strumenti avanzati", "Downloads": "Download", "Recent chats": "Chat recenti", "Sign out": "Esci", "Assistant": "Assistente", "Agent": "Agente", "Save": "Salva", "Install a model for this. It downloads in the background (Downloads panel) and runs offline afterwards.": "Installa un modello per questa funzione. Si scarica in background (pannello Download) e poi funziona offline.", "Install": "Installa", "Not installed": "Non installato", "Start": "Avvia", "Refresh": "Aggiorna", "Cloud models": "Modelli cloud", "‹ All providers": "‹ Tutti i provider", "Use models from providers with your own API key. Keys stay on this computer.": "Usa i modelli dei provider con la tua API key. Le chiavi restano su questo computer.", "Chat models": "Modelli chat", "Your own server": "Il tuo server", "Images, audio and video": "Immagini, audio e video", "Any OpenAI- or Anthropic-compatible endpoint (LM Studio, vLLM, Ollama…)": "Qualsiasi endpoint compatibile OpenAI o Anthropic (LM Studio, vLLM, Ollama…)", "Connected": "Connesso", "Not connected": "Non connesso", "Paste an API key to connect.": "Incolla una API key per connetterti.", "Get a key": "Prendi una chiave", "Replace the key": "Sostituisci la chiave", "API key": "API key", "Connect": "Connetti", "Backup keys": "Chiavi di riserva", "Models in your picker": "Modelli nel tuo selettore", "Disconnect": "Disconnetti", "Checking the key and listing the models…": "Verifico la chiave e carico i modelli…", "Name": "Nome", "Address": "Indirizzo", "API format": "API format", "Model ID": "ID modello", "(only if the server asks for one)": "(solo se il server la richiede)", "A model server on your network or rented GPU, speaking the OpenAI or Anthropic API.": "Un server di modelli nella tua rete o su una GPU noleggiata, con API OpenAI o Anthropic.", "General": "Generale", "Shortcuts": "Scorciatoie", "Default models": "Modelli predefiniti", "Updates": "Aggiornamenti", "Theme": "Tema", "Language": "Lingua", "Interface language": "Lingua dell'interfaccia", "Auto-update": "Aggiornamento automatico", "Context window": "Finestra di contesto", "Audio": "Audio", "The assistant couldn't start. It may still be loading the model — wait a few seconds and try again, or pick another assistant.": "L'assistente non è partito. Forse sta ancora caricando il modello: aspetta qualche secondo e riprova, o scegli un altro modello.", "This cloud model needs an API key. Add it in Cloud models (model menu → Cloud models).": "Questo modello cloud ha bisogno di una API key. Aggiungila in Modelli cloud (menu del modello → Modelli cloud).", "This assistant can't use tools. Pick a newer model, or it will just chat normally.": "Questo modello non usa strumenti. Scegline uno più recente, oppure risponderà senza strumenti.", "This model can't run here: it needs a different engine or is too big for this computer. Pick a smaller model, or update llama.cpp in Downloads → Engines.": "Questo modello non può girare qui: serve un altro motore o è troppo grande per questo computer. Scegline uno più piccolo o aggiorna llama.cpp in Download → Motori.", "Can't reach the assistant. Make sure Vortelio is running, then try again.": "Assistente non raggiungibile. Controlla che Vortelio sia in esecuzione e riprova.", "Not enough memory to run this model. Try a smaller assistant, or switch to CPU.": "Memoria insufficiente per questo modello. Prova un modello più piccolo o passa alla CPU.", "That model isn't installed. Download one from Download models.": "Questo modello non è installato. Scaricane uno da Scarica modelli.", "Something went wrong.": "Qualcosa è andato storto.", "Installed — find it in My models": "Installato: lo trovi in I miei modelli", "Queued": "In coda", "Send now": "Invia ora", "Edit": "Modifica", "Stop the current answer and send this now": "Ferma la risposta in corso e invia subito questo", "Write the next message — Enter adds it to the queue": "Scrivi il prossimo messaggio: Invio lo mette in coda", "This model can't search the web": "Questo modello non può cercare sul web", "Context": "Contesto", "Waiting for GPU memory": "In attesa di memoria GPU", "Waiting for GPU": "In attesa della GPU", "is using it. Your message is queued and starts as soon as it finishes.": "la sta usando. Il messaggio è in coda e parte appena finisce.", "Running now": "In esecuzione", "What is running now": "Cosa è in esecuzione", "Nothing is running.": "Niente in esecuzione.", "tasks running": "attività in corso", "another job": "un altro lavoro", "Transcription": "Trascrizione", "Transcribing": "Trascrive", "Speech": "Voce", "Speaking": "Parla", "Embeddings": "Embedding", "Embedding": "Calcola embedding", "Image": "Immagine", "Drawing": "Disegna", "Rendering video": "Genera video", "Generating audio": "Genera audio", "GPU": "GPU", "Dictate with the microphone": "Detta col microfono", "Use models through an API with your own key. The key stays on this computer. Added models show up in the model picker.": "Usa modelli via API (BYOK). La chiave resta solo sul tuo computer. I modelli aggiunti appaiono nel selettore in Assistant e Agent.", "Name (your choice)": "Nome (a tua scelta)", "e.g. Home server / Vast.ai": "es. Server di casa / Vast.ai", "Server address (OpenAI/Ollama compatible)": "Indirizzo server (OpenAI/Ollama compatibile)", "e.g. http://192.168.1.50:11434  or  https://host:port/v1": "es. http://192.168.1.50:11434  oppure  https://host-vast:porta/v1", "Accepts IP:port, .../v1 or the full URL. For a remote Ollama, http://IP:11434 is enough": "Accetta IP:porta, .../v1 o l'URL completo. Per Ollama remoto basta http://IP:11434", "Type": "Tipo", "Model": "Modello", "LLM (chat / text)": "LLM (chat / testo)", "Audio (voice)": "Audio (voce)", "Model ID (e.g. gpt-4.1, claude-opus-4)": "ID modello (es. gpt-4.1, claude-opus-4)", "Model ID (e.g. fal-ai/flux/schnell, dall-e-3)": "ID modello (es. fal-ai/flux/schnell, dall-e-3)", "Model ID on the server (e.g. llama3.1:8b, qwen2.5:7b)": "ID modello sul server (es. llama3.1:8b, qwen2.5:7b)", "Paste your API key": "Incolla la tua API key", "You can enter up to 5 keys,": "Puoi inserire fino a 5 chiavi,", "one per line": "una per riga", ": if one fails (limit/quota) the next one is used automatically.": ": se una non funziona (limite/quota) passa automaticamente alla successiva.", "Where do I find the key?": "Dove trovo la chiave?", "Add": "Aggiungi", "Cancel": "Annulla", "Open http://localhost:11500 in a normal browser tab and use \"Install\" in the address bar": "Apri http://localhost:11500 in una scheda Edge normale e usa \"Installa\" nella barra indirizzi", "New version available — click \"Update\"": "Nuova versione disponibile — clicca \"Aggiorna\"", "Vortelio is reinstalling and restarting. Keep this window open — it reloads by itself.": "Vortelio si sta reinstallando e riavviando. Non chiudere questa finestra — si ricaricherà da sola.", "Paste your API key (it stays on this computer):": "Incolla la tua API key (resta solo su questo computer):", "Could not save": "Errore nel salvataggio", "Could not save the key": "Errore nel salvataggio della chiave", "Could not save the server": "Errore nel salvataggio del server", "Key saved — models ready:": "Chiave salvata — modelli pronti:", "Type the model ID": "Scrivi l'ID del modello", "is ready — ask the agent to generate something and it will use this API": "è pronto — chiedi all'agente di generare qualcosa e userà questa API", "Type the model ID (e.g. llama3.1:8b)": "Scrivi l'ID del modello (es. llama3.1:8b)", "Pick or type a model": "Scegli o scrivi un modello", "Enter the API key for this provider": "Inserisci la API key per questo provider", "Exact model ID to use (e.g. gpt-4.1, gemini-2.5-pro):": "ID esatto del modello da usare (es. gpt-4.1, gemini-2.5-pro):", "Model set:": "Modello impostato:", "No results": "Nessun risultato", "Skills and tools — / to use them": "Skill e strumenti — / per attivarli", "No skills or tools": "Nessuna skill o strumento", "Workspace files — @ to mention them": "File del workspace — @ per indicarli", "No files": "Nessun file", "Nothing was recorded — check the microphone and try again.": "Nessun audio registrato — controlla il microfono e riprova.", "No text recognized": "Nessun testo riconosciuto", "Transcription failed": "Trascrizione non riuscita", "To dictate, download a Whisper model (Download models → Audio), or use Chrome/Edge.": "Per dettare: scarica un modello Whisper (Download models → whisper) per la trascrizione locale, oppure usa Chrome/Edge.", "This browser blocks speech recognition. Download a Whisper model (Download models → Audio) to dictate offline, or use Chrome/Edge.": "Questo browser (es. Brave) blocca il riconoscimento vocale di Google. Scarica un modello Whisper (Download → whisper) per la dettatura locale, oppure usa Chrome/Edge.", "Speech error:": "Errore vocale:", "(no output)": "(nessun output)", "Media key removed": "Chiave media rimossa", "Key removed": "Chiave rimossa", "Fits comfortably in your memory.": "Entra comodamente nella tua memoria — puoi usarlo.", "Fits, but close to the limit: close other apps, it may be slow.": "Ci sta ma vicino al limite: chiudi altre app, potrebbe andare lento.", "Larger than the available memory: it may crash or be extremely slow.": "Più grande della memoria disponibile: rischio crash o estrema lentezza.", "started (no web page: it runs in the terminal)": "avviato (nessuna pagina web: si usa da terminale)", "What should this task do?": "Cosa deve fare questo task...", "Install new Vortelio versions automatically when the server is idle. Vortelio restarts by itself afterwards.": "Installa da solo le nuove versioni di Vortelio quando il server è inattivo. Poi Vortelio si riavvia da solo.", "Catalog + HuggingFace": "Catalogo + Hugging Face", "Provider, model & API key (BYOK)": "Provider, modello e chiave API", "Multi-agent crews": "Squadre di più agenti", "Connect MCP servers": "Collega server MCP", "Agentic abilities": "Capacità dell'agente", "RAG, Compare, GGUF…": "Documenti, confronto, GGUF…", "Advanced settings": "Impostazioni avanzate", "Remote Server": "Server remoto", "Run": "Esegui", "on the other PC. Use HTTP only on a trusted LAN. The key stays in this tab. Remote chat sends the conversation without tools or personal instructions.": "sull'altro PC. Usa HTTP solo in una rete fidata. La chiave resta in questa scheda. La chat remota invia la conversazione senza strumenti né istruzioni personali.", "Server URL": "Indirizzo del server", "Server key": "Chiave del server", "Use server CPU on next model load": "Usa la CPU del server al prossimo caricamento", "Test & connect": "Prova e collega", "Clear (use local)": "Scollega (usa locale)", "Server Configuration": "Configurazione del server", "Edit local server settings. Changes are saved to": "Impostazioni del server locale. Le modifiche sono salvate in", "and take effect after restart (except API key which applies immediately).": "e valgono dopo il riavvio (la chiave API subito).", "Port": "Porta", "Bind address": "Indirizzo di ascolto", "Ollama port (import/compat)": "Porta di Ollama (importazione)", "Cloud timeout (sec)": "Attesa massima cloud (sec)", "API Key (empty = no auth)": "Chiave API (vuota = nessuna)", "CORS allow origins (comma-separated, * = all)": "Origini CORS ammesse (separate da virgola, * = tutte)", "Python binary (leave blank for auto-detect)": "Python (vuoto = automatico)", "Save config": "Salva", "Reset": "Ripristina", "Engine (llama.cpp)": "Motore (llama.cpp)", "Loaded in memory": "Caricati in memoria", "Prometheus metrics": "Metriche Prometheus", "OpenAPI spec": "Specifica OpenAPI", "Show/hide sidebar": "Mostra/nascondi barra laterale", "Two chats side by side": "Due chat affiancate", "Normal chat — just talk, like a regular LLM chat": "Chat normale — solo conversazione", "Full agent — web, media, skills, MCP, and Developer (code with files & shell)": "Agente completo — web, media, skill, MCP e sviluppo (file e terminale)", "Attach file": "Allega file", "Private chat — not saved": "Chat privata — non salvata", "Close": "Chiudi", "Leave blank to disable auth": "Vuoto = nessuna autenticazione", "llama.cpp runs the chat models. Newer builds support newer models.": "llama.cpp fa girare i modelli di chat. Le versioni nuove supportano modelli più recenti.", "Agents": "Agenti", "+ New Crew": "+ Nuova squadra", "Crew": "Squadra", "LLM Providers": "Provider LLM", "Saved crews": "Squadre salvate", "CrewAI is not running. Install or start it from Agents.": "CrewAI non è avviato. Installalo o avvialo da Agenti.", "Open Agents": "Apri Agenti", "Ask your documents": "Interroga i tuoi documenti", "Save texts in a collection, then find the passages that answer a question (RAG). To chat about one file, attach it in the chat instead.": "Salva testi in una raccolta e trova i passaggi che rispondono a una domanda (RAG). Per parlare di un solo file, allegalo in chat.", "1. Add a document": "1. Aggiungi un documento", "2. Ask a question": "2. Fai una domanda", "Embed model": "Modello di embedding", "Collection": "Raccolta", "Document text": "Testo del documento", "Question": "Domanda", "Results": "Risultati", "Search": "Cerca", "Adding…": "Aggiungo…", "Paste document text here...": "Incolla qui il testo...", "Ask something...": "Chiedi qualcosa...", "Summarize (Map-Reduce)": "Riassumi testi lunghi", "Summarize long text using map-reduce chunking. Works on texts larger than the context window.": "Riassume testi lunghi a blocchi, anche più grandi della finestra di contesto.", "Style": "Stile", "Text to summarize": "Testo da riassumere", "Paste long text here...": "Incolla qui il testo...", "Compare Models": "Confronta modelli", "Run the same prompt on multiple models and compare outputs side by side.": "Esegue lo stesso prompt su più modelli e mostra le risposte affiancate.", "Models (comma-separated refs)": "Modelli (separati da virgola)", "System prompt (optional)": "Istruzioni di sistema (facoltative)", "Compare": "Confronta", "Optional system prompt...": "Istruzioni di sistema facoltative...", "Enter your prompt...": "Scrivi il prompt...", "Structured Output": "Risposta strutturata", "Force the model to output valid JSON matching a schema.": "Obbliga il modello a rispondere con JSON valido secondo uno schema.", "JSON Schema (optional — leave blank for free JSON)": "Schema JSON (facoltativo — vuoto = JSON libero)", "E.g. List 3 programming languages with pros and cons": "Es. Elenca 3 linguaggi di programmazione con pro e contro", "Think — Chain-of-Thought API": "Ragionamento passo passo", "Force chain-of-thought reasoning. Returns <think> block separately from the final answer.": "Fa ragionare il modello e mostra il ragionamento separato dalla risposta.", "You are a careful reasoner.": "Sei un ragionatore attento.", "Ask a complex question...": "Fai una domanda complessa...", "Model Router": "Scelta del modello", "Automatically select the best installed model for a given task type.": "Sceglie il modello installato più adatto a un compito.", "Task type": "Tipo di compito", "Auto-detect from prompt": "Riconosci dal prompt", "Route": "Scegli", "Optional prompt for heuristic detect": "Prompt facoltativo per il riconoscimento", "Loaded Models": "Modelli caricati", "Models currently loaded in memory (active llama-server processes).": "Modelli ora in memoria (processi llama-server attivi).", "No models currently loaded in memory.": "Nessun modello in memoria.", "GGUF Inspect": "Ispeziona GGUF", "Parse GGUF file metadata — architecture, quantization, context length, tokenizer info.": "Legge i dati di un file GGUF: architettura, quantizzazione, contesto, tokenizer.", "GGUF file path (absolute path on the server)": "Percorso completo del file GGUF", "Inspect": "Ispeziona", "Import models already downloaded by your local Ollama installation.": "Importa i modelli già scaricati da Ollama.", "Vortelio will register them without re-downloading — no extra disk usage.": "Vortelio li registra senza riscaricarli e senza occupare altro spazio.", "Ollama path (optional — leave blank for default ~/.ollama)": "Cartella di Ollama (vuoto = ~/.ollama)", "Import All": "Importa tutto", "Dry Run (preview)": "Anteprima", "Receive HTTP POST notifications on Vortelio events (pull_done, model_loaded, generate_done, …).": "Ricevi notifiche HTTP POST sugli eventi di Vortelio (pull_done, model_loaded, generate_done, …).", "Add Webhook": "Aggiungi webhook", "+ Add Webhook": "+ Aggiungi webhook", "Secret (optional — sent as X-Vortelio-Secret)": "Segreto (facoltativo — inviato come X-Vortelio-Secret)", "Events (comma-separated, or * for all)": "Eventi (separati da virgola, * = tutti)", "No webhooks configured.": "Nessun webhook.", "Optional HMAC secret": "Segreto HMAC facoltativo", "Audit Log": "Registro attività", "Last 100 API requests. Auto-refreshes on tab open.": "Ultime 100 richieste API. Si aggiorna aprendo la scheda.", "Time": "Ora", "Method": "Metodo", "Path": "Percorso", "Status": "Stato", "Agentic capabilities": "Capacità dell'agente", "Pick what the model is allowed to do in this chat.": "Scegli cosa può fare il modello in questa chat.", "Search the web (DuckDuckGo, no API key).": "Cerca sul web (DuckDuckGo, senza chiave).", "Built-in tools": "Strumenti integrati", "Calculator, clock, file read/write, list dir.": "Calcolatrice, orologio, lettura/scrittura file, elenco cartelle.", "Coding tools": "Strumenti di programmazione", "File edit, glob, grep & shell (with approval).": "Modifica file, ricerca e terminale (con approvazione).", "MCP servers": "Server MCP", "manage": "gestisci", "Expose connected MCP tools.": "Usa gli strumenti MCP collegati.", "+ new skill": "+ nuova skill", "Connect Model Context Protocol servers to give the model extra tools. Use a stdio command (e.g.": "Collega server Model Context Protocol per dare altri strumenti al modello. Usa un comando stdio (es.", ") or an HTTP URL.": ") o un indirizzo HTTP.", "No MCP servers configured.": "Nessun server MCP.", "Add a server": "Aggiungi un server", "+ Add & connect": "+ Aggiungi e collega", "Name (e.g. filesystem)": "Nome (es. filesystem)", "Command + args (e.g. npx -y @modelcontextprotocol/server-filesystem .)": "Comando + argomenti (es. npx -y @modelcontextprotocol/server-filesystem .)", "Env vars, comma-separated (KEY=value)": "Variabili d'ambiente, separate da virgola (CHIAVE=valore)", "Install an image model. It downloads in the background (Downloads panel) and runs offline afterwards.": "Installa un modello per immagini. Si scarica in background (pannello Download) e poi funziona offline.", "Install a video model. It downloads in the background (Downloads panel) and runs offline afterwards.": "Installa un modello per video. Si scarica in background (pannello Download) e poi funziona offline.", "best all-rounder for most PCs": "il più equilibrato per la maggior parte dei PC", "fast, great in many languages": "veloce, ottimo in molte lingue", "smarter, still light": "più capace, ancora leggero", "high quality": "alta qualità", "strong reasoning": "ottimo nel ragionamento", "for programming, fast (MoE)": "per programmare, veloce (MoE)", "top quality, fast (MoE)": "qualità massima, veloce (MoE)", "the most capable local model": "il modello locale più capace", "big but fast (MoE)": "grande ma veloce (MoE)", "for older or small PCs": "per PC vecchi o piccoli", "tiny, runs anywhere": "minuscolo, gira ovunque", "Best quality: photos, illustrations and readable text in 8 steps. Runs on a 4 GB GPU (about 2–4 minutes per image).": "Qualità migliore: foto, illustrazioni e testo leggibile in 8 passi. Gira su GPU da 4 GB (circa 2–4 minuti a immagine).", "Light and fast, runs anywhere. 512×512.": "Leggero e veloce, gira ovunque. 512×512.", "SD 1.5 fine-tune for artistic and fantasy images.": "Variante di SD 1.5 per immagini artistiche e fantasy.", "1024×1024, more detail than SD 1.5. Slow on a 4 GB GPU.": "1024×1024, più dettagli di SD 1.5. Lento su GPU da 4 GB.", "SDXL fine-tune for photorealism.": "Variante di SDXL per il fotorealismo.", "Excellent prompt following in 4 steps. Large: 8 GB+ GPU recommended.": "Segue molto bene il prompt in 4 passi. Grande: consigliata GPU da 8 GB o più.", "Higher quality FLUX, 20 steps. Non-commercial license, 8 GB+ GPU recommended.": "FLUX di qualità superiore, 20 passi. Licenza non commerciale, consigliata GPU da 8 GB o più.", "Natural speech with 54 built-in voices (Italian: Sara, Nicola). Fast on any machine.": "Parlato naturale con 54 voci (italiane: Sara, Nicola). Veloce su ogni PC.", "Very fast lightweight English voice, ideal for read-aloud.": "Voce inglese leggera e velocissima, ideale per leggere ad alta voce.", "Expressive English voice.": "Voce inglese espressiva.", "Clones a voice from a short recording and edits words in a recording, keeping the voice. Multilingual.": "Clona una voce da una breve registrazione e cambia parole mantenendo la voce. Multilingue.", "Small voice cloning model.": "Piccolo modello per clonare la voce.", "Instrumental music from a description, up to 2 minutes. 10 s of music in ~6 s on a 4 GB GPU.": "Musica strumentale da una descrizione, fino a 2 minuti. 10 s di musica in ~6 s su GPU da 4 GB.", "Sound effects and ambiences from a description.": "Effetti sonori e ambienti da una descrizione.", "Splits a song into vocals, drums, bass and other.": "Divide una canzone in voce, batteria, basso e altro.", "Fast, accurate transcription for 25 European languages (Italian included).": "Trascrizione veloce e precisa per 25 lingue europee (italiano incluso).", "Transcription in 99 languages with automatic language detection.": "Trascrizione in 99 lingue con riconoscimento automatico.", "Most accurate Whisper. Slow without a large GPU.": "Il Whisper più preciso. Lento senza una GPU grande.", "Short clips from a description. Small and fast: runs on a 4 GB GPU.": "Brevi clip da una descrizione. Piccolo e veloce: gira su GPU da 4 GB.", "Can also animate a picture. Experimental on a 4 GB GPU: very slow, and small clips look rough.": "Può anche animare un'immagine. Sperimentale su GPU da 4 GB: molto lento, e le clip piccole sono grezze."};
+const IT_PATTERNS = [["^1 model \u00b7 (.+) on disk$", "1 modello \u00b7 $1 su disco"], ["^(\\d+) models \u00b7 (.+) on disk$", "$1 modelli \u00b7 $2 su disco"], ["^Cloud \u00b7 (\\d+)$", "Cloud \u00b7 $1"], ["^This computer: (\\d+) GB RAM \u00b7 (\\d+) GB GPU$", "Questo computer: $1 GB di RAM \u00b7 $2 GB di GPU"], ["^This computer: (\\d+) GB RAM$", "Questo computer: $1 GB di RAM"], ["^Install · (.+)$", "Installa · $1"], ["^License: (.+)$", "Licenza: $1"], ["^Languages: (.+) · License: (.+)$", "Lingue: $1 · Licenza: $2"], ["^(\\d+) model\\(s\\) in memory$", "$1 modelli in memoria"], ["^(\\d+) keys? · (\\d+) models \\+ custom$", "Chiavi: $1 · $2 modelli + altri"]].map(([re, to]) => [new RegExp(re), to]);
 const _trOrig = new WeakMap();
 function tr(en) {
   if (currentLang !== 'it') return en;
   if (IT_PHRASES[en]) return IT_PHRASES[en];
+  // Catalog entries: "Name — description"; icons before a label.
+  const cut = en.lastIndexOf(' — ');
+  if (cut > 0 && IT_PHRASES[en.slice(cut + 3)]) return en.slice(0, cut + 3) + IT_PHRASES[en.slice(cut + 3)];
+  if (en.startsWith('{ } ') && IT_PHRASES[en.slice(4)]) return '{ } ' + IT_PHRASES[en.slice(4)];
   for (const [re, to] of IT_PATTERNS) if (re.test(en)) return en.replace(re, to);
   return en;
 }
@@ -3705,7 +3407,7 @@ function trTree(root) {
     else if (n.nodeType === 1) { trAttrs(n); if (n.tagName === 'OPTION' || n.tagName === 'OPTGROUP') { if (n.label && n.tagName === 'OPTGROUP') n.label = tr(n.getAttribute('data-en-label') || (n.setAttribute('data-en-label', n.label), n.label)); } }
   }
 }
-const TR_ROOTS = ['conn-overlay', 'attach-row', 'plus-wrap', 'codemode-dd', 'model-dd', 'cap-chips', 'ws-btn', 'model-btn', 'private-btn', 'ws-models', 'ws-registry', 'ws-image', 'ws-video', 'ws-audio', 'ws-tools', 'ws-agents', 'settings-panel', 'sidebar-nav', 'sidebar-foot', 'hist-section-lbl', 'mode-assistant', 'mode-developer', 'save-chat-btn'];
+const TR_ROOTS = ['conn-overlay', 'attach-row', 'plus-wrap', 'codemode-dd', 'model-dd', 'cap-chips', 'ws-btn', 'model-btn', 'private-btn', 'ws-models', 'ws-registry', 'ws-image', 'ws-video', 'ws-audio', 'ws-tools', 'ws-agents', 'settings-panel', 'sidebar-nav', 'sidebar-foot', 'hist-section-lbl', 'mode-assistant', 'mode-developer', 'main-top', 'menu-bar', 'attach-input', 'save-chat-btn', 'ws-crewai', 'addcloud-overlay', 'agent-pop', 'mcp-overlay', 'act-pop', 'mic-btn', 'attach-btn', 'split-btn'];
 let _trPending = new Set(), _trRaf = 0;
 const _trObs = new MutationObserver(muts => {
   if (currentLang !== 'it' && !_trActive) return;
@@ -3796,26 +3498,13 @@ function applyLang() {
   // Reload agent catalog to re-render translated buttons
   if (typeof agentCatalog !== 'undefined' && agentCatalog.length) renderAgentCatalog();
 
-  // Cloud panel topbar
-  const cloudTitle = document.querySelector('#ws-cloud .topbar-title');
-  if (cloudTitle) cloudTitle.textContent = t('cloudTitle');
 
-  // Cloud buttons
-  const cloudNewBtn = document.getElementById('cloud-newchat-btn');
-  if (cloudNewBtn) cloudNewBtn.textContent = '+ New chat';
 
   // Settings models count
   const smEl = document.getElementById('settings-models');
   if (smEl) {
     const cnt = installedModels.length;
     smEl.textContent = cnt + ' ' + t('settingsModels');
-  }
-
-  // Auth elements
-  const authSkipEl = document.getElementById('auth-skip');
-  if (authSkipEl) {
-    const a = authSkipEl.querySelector('button');
-    if (a) a.textContent = t('authSkip');
   }
 
   // Refresh model list if visible (to re-render translated buttons)
@@ -3845,7 +3534,7 @@ function openSettings() {
   const hwEl = document.getElementById('hw-lbl');
   document.getElementById('settings-hw').textContent = hwEl ? (hwEl.title || hwEl.textContent) : '—';
   loadEngineStatus();
-  document.getElementById('settings-models').textContent = installedModels.length + ' models';
+  document.getElementById('settings-models').textContent = installedModels.length + ' ' + t('settingsModels');
   syncThemeButtons();
   const ka = document.getElementById('set-keepalive'); if (ka) ka.value = keepAliveSetting();
 
@@ -4096,7 +3785,7 @@ let personalInfo = localStorage.getItem('vortelio_personal_info') || '';
 function savePersonalInfo(v) { personalInfo = v || ''; localStorage.setItem('vortelio_personal_info', personalInfo); }
 function personalSysMsgs() {
   return personalInfo.trim()
-    ? [{ role: 'system', content: 'Informazioni sull\'utente, valide in OGNI conversazione:\n' + personalInfo.trim() }]
+    ? [{ role: 'system', content: 'About the user, valid in EVERY conversation:\n' + personalInfo.trim() }]
     : [];
 }
 
@@ -4469,8 +4158,6 @@ let installedModels = [];
 // ── Init ──────────────────────────────────────────
 function init() {
   applyTheme(currentTheme);
-  authApplySession(); // show overlay immediately while Firebase loads
-  loadFirebaseSDK();  // non-blocking: the UI works offline; sign-in appears once the SDK is up
   const smallScreen = window.matchMedia('(max-width: 760px)');
   const sidebar = document.querySelector('.sidebar');
   if (smallScreen.matches) sidebar?.classList.add('collapsed');
@@ -4522,7 +4209,7 @@ window.addEventListener('appinstalled', () => {
 });
 async function installPWA() {
   if (!_deferredPWA) {
-    try { toast('Apri http://localhost:11500 in una scheda Edge normale e usa "Installa" nella barra indirizzi', 'ok'); } catch {}
+    try { toast('Open http://localhost:11500 in a normal browser tab and use "Install" in the address bar', 'ok'); } catch {}
     return;
   }
   _deferredPWA.prompt();
@@ -4552,7 +4239,7 @@ function renderVortelioUpdate(info) {
   // One-time notification on open when a new version is available.
   if (available && !_updateNotified) {
     _updateNotified = true;
-    try { toast('Nuova versione ' + (latest || '') + ' disponibile — clicca "Aggiorna"', 'ok'); } catch {}
+    try { toast(tr('New version available — click "Update"') + (latest ? ' (' + latest + ')' : ''), 'ok'); } catch {}
   }
   if (topBtn) topBtn.style.display = available ? 'flex' : 'none';
   if (topLbl && latest) topLbl.textContent = 'Update ' + latest;
@@ -4614,7 +4301,7 @@ function showUpdateOverlay(latest) {
     '<div style="background:var(--bg);color:var(--text);border:1px solid var(--border2);border-radius:16px;padding:30px 34px;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)">' +
       '<div style="width:40px;height:40px;margin:0 auto 16px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite"></div>' +
       '<div style="font-size:16px;font-weight:600;margin-bottom:6px">Aggiornamento a Vortelio ' + esc(latest || '') + '…</div>' +
-      '<div id="update-overlay-sub" style="font-size:13px;color:var(--text2);line-height:1.5">Vortelio si sta reinstallando e riavviando. Non chiudere questa finestra — si ricaricherà da sola.</div>' +
+      '<div id="update-overlay-sub" style="font-size:13px;color:var(--text2);line-height:1.5">' + tr('Vortelio is reinstalling and restarting. Keep this window open — it reloads by itself.') + '</div>' +
       '<button onclick="location.reload()" style="margin-top:16px;padding:8px 16px;border:1px solid var(--border2);background:var(--bg2);color:var(--text);border-radius:8px;cursor:pointer;font-size:13px">Ricarica ora</button>' +
     '</div>';
   document.body.appendChild(ov);
@@ -4763,13 +4450,8 @@ function autoSelectModel() {
 }
 
 // Decide whether to show first-run onboarding (no model + no cloud key + not done).
-let _onbDeferred = false;
 function maybeShowOnboarding() {
   if (lanURL() || localStorage.getItem('vortelio_onboarded')) return;
-  // Never stack it under the sign-in overlay: wait until that is dismissed.
-  const ao = document.getElementById('auth-overlay');
-  if (ao && ao.style.display !== 'none') { _onbDeferred = true; return; }
-  _onbDeferred = false;
   const hasLocal = installedModels.some(x => x.type === 'llm');
   const hasCloud = (_cloudProviders || []).some(p => p.has_key);
   if (!hasLocal && !hasCloud) openOnboarding();
@@ -5170,17 +4852,17 @@ async function ejectModel() {
 // models immediately available (and selected) alongside the local ones.
 async function addCloudKeyInline(providerId) {
   closeAllDD();
-  const key = prompt('Incolla la tua API key per "' + providerId + '"\n(resta solo sul tuo computer):');
+  const key = prompt(tr('Paste your API key (it stays on this computer):') + ' ' + providerId);
   if (!key || !key.trim()) return;
   try {
     const r = await fetch('/api/cloud/key', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ provider: providerId, key: key.trim() }) });
     const d = await r.json().catch(()=>({}));
-    if (!r.ok) throw new Error(d.error || 'Errore nel salvataggio');
+    if (!r.ok) throw new Error(d.error || tr('Could not save'));
     await loadCloudProviders();
     updateModelDDForDomain();
     const p = (_cloudProviders||[]).find(x => x.id === providerId);
     if (p && (p.models||[]).length) selectModel(`cloud:${p.id}:${p.models[0].id}`, p.models[0].label || p.models[0].id);
-    toast('Chiave salvata — modelli ' + providerId + ' pronti in Assistant e Agent', 'ok');
+    toast(tr('Key saved — models ready:') + ' ' + providerId, 'ok');
   } catch(e) { toast('' + e.message, 'err'); }
 }
 
@@ -5411,7 +5093,7 @@ function acTypeChanged() {
     const list = (_mediaProviders || []).filter(p => p.type === type);
     sel.innerHTML = list.length
       ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.has_key ? ' ✓' : ''}</option>`).join('')
-      : '<option value="">(nessun provider)</option>';
+      : '<option value="">(no provider)</option>';
   }
   acProviderChanged();
 }
@@ -5426,7 +5108,7 @@ function acProviderChanged() {
     document.getElementById('ac-model').innerHTML = mp
       ? `<option value="${esc(mp.default_model)}">${esc(mp.default_model)}</option><option value="__custom__">Altro… (scrivi l'ID)</option>`
       : '';
-    document.getElementById('ac-model-custom').placeholder = 'ID modello (es. fal-ai/flux/schnell, dall-e-3)';
+    document.getElementById('ac-model-custom').placeholder = 'Model ID (e.g. fal-ai/flux/schnell, dall-e-3)';
     acModelChanged();
     document.getElementById('ac-key-note').textContent = (mp && mp.has_key) ? '— già salvata (lascia vuoto per tenerla)' : '— richiesta';
     document.getElementById('ac-key-multi').style.display = 'none';
@@ -5438,9 +5120,9 @@ function acProviderChanged() {
   document.getElementById('ac-custom-fields').style.display = isCustom ? 'block' : 'none';
   if (isCustom) {
     // Self-hosted/remote endpoint: model is a free-typed id, key optional.
-    document.getElementById('ac-model').innerHTML = `<option value="__custom__">Scrivi l'ID del modello</option>`;
+    document.getElementById('ac-model').innerHTML = `<option value="__custom__">${tr('Type the model ID')}</option>`;
     acModelChanged();
-    document.getElementById('ac-model-custom').placeholder = 'ID modello sul server (es. llama3.1:8b, qwen2.5:7b)';
+    document.getElementById('ac-model-custom').placeholder = 'Model ID on the server (e.g. llama3.1:8b, qwen2.5:7b)';
     document.getElementById('ac-key-note').textContent = '— opzionale (solo se il server la richiede)';
     document.getElementById('ac-key-multi').style.display = 'none';
     document.getElementById('ac-key-link').style.display = 'none';
@@ -5450,7 +5132,7 @@ function acProviderChanged() {
   let opts = ((p && p.models) || []).map(cm => `<option value="${esc(cm.id)}">${esc(cm.label || cm.id)}</option>`).join('');
   opts += `<option value="__custom__">Altro… (scrivi l'ID)</option>`;
   document.getElementById('ac-model').innerHTML = opts;
-  document.getElementById('ac-model-custom').placeholder = 'ID modello (es. gpt-4.1, claude-opus-4)';
+  document.getElementById('ac-model-custom').placeholder = 'Model ID (e.g. gpt-4.1, claude-opus-4)';
   acModelChanged();
   if (p && p.has_key) acLoadLiveModels(pid);
   const cnt = (p && p.key_count) || 0;
@@ -5497,12 +5179,12 @@ async function saveAddCloudModel() {
       if (key) {
         const r = await fetch('/api/media/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: pid, key }) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || 'Errore salvataggio chiave');
+        if (!r.ok) throw new Error(d.error || tr('Could not save the key'));
       }
       await loadMediaProviders();
       if (typeof loadModels === 'function') loadModels();
       closeAddCloudModel();
-      toast('' + (mp ? mp.name : type) + ' pronto — chiedi all\'agente di generare ' + type + ' e userà questa API', 'ok');
+      toast('' + (mp ? mp.name : type) + ' ' + tr('is ready — ask the agent to generate something and it will use this API'), 'ok');
     } catch (e) { toast('' + e.message, 'err'); }
     return;
   }
@@ -5514,12 +5196,12 @@ async function saveAddCloudModel() {
     const format = document.getElementById('ac-format').value;
     const key = document.getElementById('ac-key').value.split('\n')[0].trim();
     if (!baseURL) { toast('Inserisci l\'indirizzo del server', 'err'); return; }
-    if (!modelId) { toast('Scrivi l\'ID del modello (es. llama3.1:8b)', 'err'); return; }
+    if (!modelId) { toast('Type the model ID (e.g. llama3.1:8b)', 'err'); return; }
     try {
       const r = await fetch('/api/cloud/custom', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, base_url: baseURL, format, key, default_model: modelId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Errore salvataggio endpoint');
+      if (!r.ok) throw new Error(d.error || tr('Could not save the server'));
       saveCustomCloudModel(d.id, modelId, modelId);
       await loadCloudProviders();
       updateModelDDForDomain();
@@ -5531,15 +5213,15 @@ async function saveAddCloudModel() {
   }
 
   const p = (_cloudProviders || []).find(x => x.id === pid);
-  if (!modelId) { toast('Scegli o scrivi un modello', 'err'); return; }
+  if (!modelId) { toast('Pick or type a model', 'err'); return; }
   // LLM providers: accept up to 5 keys (one per line) for automatic failover.
   const keys = document.getElementById('ac-key').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 5);
-  if ((!p || !p.has_key) && keys.length === 0) { toast('Inserisci la API key per questo provider', 'err'); return; }
+  if ((!p || !p.has_key) && keys.length === 0) { toast('Enter the API key for this provider', 'err'); return; }
   try {
     if (keys.length) {
       const r = await fetch('/api/cloud/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: pid, keys }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'Errore salvataggio chiave');
+      if (!r.ok) throw new Error(d.error || tr('Could not save the key'));
       if (keys.length > 1) toast('' + keys.length + ' chiavi salvate (failover attivo)', 'ok');
     }
     saveCustomCloudModel(pid, modelId, modelId);
@@ -5554,10 +5236,10 @@ async function saveAddCloudModel() {
 // Use any model id the provider offers (e.g. gpt-4.1, claude-opus-4, gemini-2.5-pro).
 function addCustomCloudModel(providerId) {
   closeAllDD();
-  const id = prompt('Scrivi l\'ID esatto del modello "' + providerId + '" che vuoi usare\n(es. gpt-4.1 · claude-3-7-sonnet-latest · gemini-2.5-pro · llama-3.3-70b-versatile):');
+  const id = prompt(tr('Exact model ID to use (e.g. gpt-4.1, gemini-2.5-pro):') + ' ' + providerId);
   if (!id || !id.trim()) return;
   selectModel('cloud:' + providerId + ':' + id.trim(), id.trim());
-  toast('Modello impostato: ' + id.trim(), 'ok');
+  toast(tr('Model set:') + ' ' + id.trim(), 'ok');
 }
 
 function selectModel(v, l) {
@@ -5636,7 +5318,7 @@ function mediaArtifactEl(m) {
   else if (m.kind === 'video') body = '<video controls src="' + src + '" style="max-width:100%;border-radius:8px"></video>';
   else if (m.kind === 'document') {
     const fn = String(m.path || 'document').split(/[\\/]/).pop();
-    body = '<a class="btn primary" href="' + src + '" download="' + esc(fn) + '" style="display:inline-flex;text-decoration:none">⬇ Scarica ' + esc(fn) + '</a>';
+    body = '<a class="btn primary" href="' + src + '" download="' + esc(fn) + '" style="display:inline-flex;text-decoration:none">' + tr('Download') + ' ' + esc(fn) + '</a>';
     if (m.mime === 'application/pdf' && m.data_uri) body += '<embed src="' + src + '" type="application/pdf" style="width:100%;height:480px;border-radius:8px;margin-top:8px">';
   }
   else                          body = '<div style="font-size:12px;color:var(--text2)">File salvato. Percorso sopra.</div>';
@@ -6468,7 +6150,7 @@ function renderComposerPop(head, items, emptyMsg, onSelect) {
   const pop = document.getElementById('composer-pop');
   _cpItems = items; _cpSel = items.length ? 0 : -1; _cpOnSelect = onSelect;
   let html = '<div class="cp-head">' + esc(head) + '</div>';
-  if (!items.length) html += '<div class="cp-empty">' + esc(emptyMsg || 'Nessun risultato') + '</div>';
+  if (!items.length) html += '<div class="cp-empty">' + esc(emptyMsg || tr('No results')) + '</div>';
   else html += items.map((it, i) =>
     `<div class="cp-item${i === 0 ? ' sel' : ''}" data-i="${i}"><span class="cp-ic">${it.ic || ''}</span><span>${esc(it.label)}</span>${it.sub ? '<span class="cp-sub">' + esc(it.sub) + '</span>' : ''}</div>`).join('');
   pop.innerHTML = html;
@@ -6503,7 +6185,7 @@ function openSlashMenu(query) {
   tools.filter(t => !q || t.label.toLowerCase().includes(q)).forEach(t => items.push({ ic: t.ic, label: t.label, sub: 'tool', _tool: t.key }));
   (typeof allSkills !== 'undefined' ? allSkills : []).filter(s => !q || (s.name || '').toLowerCase().includes(q))
     .forEach(s => items.push({ ic: '🎓', label: s.name, sub: 'skill', _skill: s.id }));
-  renderComposerPop('Skill e tool — / per attivarli', items, 'Nessuna skill o tool', (it) => {
+  renderComposerPop(tr('Skills and tools — / to use them'), items, tr('No skills or tools'), (it) => {
     _cpReplace('');
     if (it._tool === 'web') toggleWeb();
     else if (it._tool === 'media') toggleMedia();
@@ -6527,7 +6209,7 @@ async function openAtMenu(query) {
     .filter(e => !frag || e.name.toLowerCase().includes(frag))
     .slice(0, 30)
     .map(e => ({ ic: e.dir ? '📁' : '📄', label: e.name + (e.dir ? '/' : ''), sub: '', _path: e.path, _dir: e.dir }));
-  renderComposerPop('File del workspace — @ per indicarli', items, 'Nessun file', (it) => {
+  renderComposerPop(tr('Workspace files — @ to mention them'), items, tr('No files'), (it) => {
     if (it._dir) {
       // descend into the folder: rewrite the @token with the folder + '/'
       const rel = it._path.replace(root.replace(/[\\/]+$/, ''), '').replace(/^[\\/]+/, '');
@@ -6581,7 +6263,7 @@ async function toggleDictation() {
       toast('Trascrivo…');
       try {
         const blob = new Blob(_recChunks, { type: _recMedia.mimeType || 'audio/webm' });
-        if (!blob.size) { toast('Nessun audio registrato — controlla il microfono e riprova.', 'err'); return; }
+        if (!blob.size) { toast('Nothing was recorded — check the microphone and try again.', 'err'); return; }
         const ab = await blob.arrayBuffer();
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const audio = await ctx.decodeAudioData(ab);
@@ -6600,8 +6282,8 @@ async function toggleDictation() {
         const r = await fetch('/v1/audio/transcriptions', { method: 'POST', body: fd });
         const d = await r.json().catch(() => ({}));
         if (d.text) { inp.value = (inp.value ? inp.value.replace(/\s*$/, '') + ' ' : '') + String(d.text).trim(); autoSize(inp); inp.focus(); }
-        else toast('' + (d.error || 'Nessun testo riconosciuto'), 'err');
-      } catch (e) { toast('' + (e.message || 'errore trascrizione'), 'err'); }
+        else toast('' + (d.error || 'No text recognized'), 'err');
+      } catch (e) { toast('' + (e.message || tr('Transcription failed')), 'err'); }
     };
     _recMedia.start();
     return;
@@ -6609,7 +6291,7 @@ async function toggleDictation() {
 
   // Path B — browser Web Speech API (Chrome/Edge; blocked in Brave).
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast('Per dettare: scarica un modello Whisper (Download models → whisper) per la trascrizione locale, oppure usa Chrome/Edge.', 'err'); return; }
+  if (!SR) { toast('To dictate, download a Whisper model (Download models → Audio), or use Chrome/Edge.', 'err'); return; }
   if (_recogOn) { try { _recog.stop(); } catch {} return; }
   _recog = new SR();
   _recog.lang = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en-US' : 'it-IT';
@@ -6621,10 +6303,10 @@ async function toggleDictation() {
   _recog.onerror  = (e) => {
     if (e.error === 'aborted' || e.error === 'no-speech') return;
     if (e.error === 'network' || e.error === 'service-not-allowed')
-      toast('Questo browser (es. Brave) blocca il riconoscimento vocale di Google. Scarica un modello Whisper (Download → whisper) per la dettatura locale, oppure usa Chrome/Edge.', 'err');
+      toast('This browser blocks speech recognition. Download a Whisper model (Download models → Audio) to dictate offline, or use Chrome/Edge.', 'err');
     else if (e.error === 'not-allowed')
       toast('Permesso microfono negato. Consentilo nelle impostazioni del sito e riprova.', 'err');
-    else toast('Errore vocale: ' + e.error, 'err');
+    else toast(tr('Speech error:') + ' ' + e.error, 'err');
   };
   _recog.onresult = (ev) => {
     let finalT = '', interim = '';
@@ -6683,6 +6365,12 @@ function toggleSidebar() {
   document.querySelector('.sidebar').classList.toggle('collapsed');
 }
 
+// On a phone the sidebar covers the page: picking something in it closes it.
+document.querySelector('.sidebar').addEventListener('click', e => {
+  if (matchMedia('(max-width: 760px)').matches && e.target.closest('.nav-item, .hist-item') && !e.target.closest('.hist-item button'))
+    document.querySelector('.sidebar').classList.add('collapsed');
+});
+
 function newChat() {
   // A chat still answering moves to its own tab instead of being cleared.
   if (parkIfGenerating()) return;
@@ -6690,7 +6378,6 @@ function newChat() {
   chatHistory = [];
   attachments = [];
   currentChatId = null;
-  _cloudChatId = null;
   if (openTabs[activeTab]) { openTabs[activeTab].history = []; openTabs[activeTab].chatId = null; openTabs[activeTab].ctxUsed = 0; openTabs[activeTab].ctxSize = 0; }
   renderAttachRow();
   document.getElementById('inp').value = '';
@@ -7397,7 +7084,7 @@ async function runCodeB64(b64, lang, btn) {
     const r = await fetch('/api/run-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ language: lang, code }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { out.textContent = '' + (d.error || ('HTTP ' + r.status)); out.classList.add('err'); }
-    else { out.textContent = (d.output && d.output.length) ? d.output : '(nessun output)'; if (!d.ok) out.classList.add('err'); }
+    else { out.textContent = (d.output && d.output.length) ? d.output : tr('(no output)'); if (!d.ok) out.classList.add('err'); }
   } catch (e) { out.textContent = '' + e.message; out.classList.add('err'); }
   if (btn) btn.disabled = false;
 }
@@ -7769,7 +7456,6 @@ function _showPanel(name) {
   if (name === 'models')   loadModels();
   if (name === 'registry') renderReg(REG);
   if (name === 'agents')   refreshAgentCatalog();
-  if (name === 'cloud')    { cloudPanelEnter(); }
   if (name === 'tools')    { populateToolModelSelects(); switchToolTab('rag'); }
   if (name === 'crewai')   crewRefreshList();
   if (name === 'audio')    auEnter();
@@ -7836,7 +7522,7 @@ async function loadModels() {
     }
     const gb = total / 1e9;
     const sub = document.getElementById('models-sub');
-    if (sub) sub.textContent = models.length ? `${models.length} models · ${gb >= 1 ? gb.toFixed(1) + ' GB' : Math.round(total / 1e6) + ' MB'} on disk` : '';
+    if (sub) sub.textContent = models.length ? `${models.length} model${models.length === 1 ? '' : 's'} · ${gb >= 1 ? gb.toFixed(1) + ' GB' : Math.round(total / 1e6) + ' MB'} on disk` : '';
     el.innerHTML = localHtml + cloudHtml;
   } catch { el.innerHTML = '<div style="color:var(--err,#dc2626);padding:12px 0">Error loading models</div>'; }
 }
@@ -7880,7 +7566,7 @@ function buildCloudModelsHtml() {
     const kc = p.key_count || 1;
     const sub = p.custom
       ? `${esc(p.format === 'anthropic' ? 'Anthropic' : 'OpenAI')}-compatibile · ${esc(p.base_url || '')}`
-      : `${kc} chiav${kc>1?'i':'e'} configurat${kc>1?'e':'a'} · ${(p.models||[]).length} modelli + custom`;
+      : `${kc} key${kc>1?'s':''} · ${(p.models||[]).length} models + custom`;
     rows.push(`<div class="mrow">
       <div class="mr-main"><div class="mr-name">${esc(p.name)}</div>
         <div class="mr-meta">${sub}</div></div>
@@ -7910,12 +7596,12 @@ function buildCloudModelsHtml() {
 async function removeMediaKey(providerId) {
   if (!confirm('Rimuovere la API key media di ' + providerId + '?')) return;
   try { await fetch('/api/media/key', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider: providerId}) }); } catch {}
-  await loadMediaProviders(); loadModels(); toast('Chiave media rimossa');
+  await loadMediaProviders(); loadModels(); toast('Media key removed');
 }
 async function removeCloudKey(providerId) {
   if (!confirm('Rimuovere la API key di ' + providerId + '?')) return;
   try { await fetch('/api/cloud/key', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider: providerId}) }); } catch {}
-  await loadCloudProviders(); updateModelDDForDomain(); loadModels(); toast('Chiave rimossa');
+  await loadCloudProviders(); updateModelDDForDomain(); loadModels(); toast('Key removed');
 }
 async function removeCustomProvider(id) {
   if (!confirm('Rimuovere l\'endpoint ' + id + '?')) return;
@@ -8128,9 +7814,9 @@ function fitBadgeGB(gb) {
   let k = 'ok';
   if (gb > b) k = 'over'; else if (gb > b * 0.75) k = 'tight';
   const F = {
-    ok:    { l: t('fitOk'),    c: '#16a34a', t: 'Entra comodamente nella tua memoria — puoi usarlo.' },
-    tight: { l: t('fitTight'), c: '#d97706', t: 'Ci sta ma vicino al limite: chiudi altre app, potrebbe andare lento.' },
-    over:  { l: t('fitOver'),  c: '#dc2626', t: 'Più grande della memoria disponibile: rischio crash o estrema lentezza.' },
+    ok:    { l: t('fitOk'),    c: '#16a34a', t: tr('Fits comfortably in your memory.') },
+    tight: { l: t('fitTight'), c: '#d97706', t: tr('Fits, but close to the limit: close other apps, it may be slow.') },
+    over:  { l: t('fitOver'),  c: '#dc2626', t: tr('Larger than the available memory: it may crash or be extremely slow.') },
   }[k];
   return `<span title="${F.t}" style="font-size:10px;font-weight:600;color:${F.c};white-space:nowrap">${F.l}</span>`;
 }
@@ -8698,7 +8384,7 @@ function toast(msg, type='') {
   // Errors stay long enough to read (and can be dismissed by clicking).
   _toastTimer = setTimeout(() => el.className = 'toast', type === 'err' ? 9000 : 3000);
 }
-// apiFetch: alias for fetch that goes through the fetch interceptor (injects Firebase token)
+// apiFetch: alias for fetch
 function apiFetch(url, opts) { return fetch(url, opts); }
 
 // Retry a fetch when the call itself throws (TCP refused / connection reset),
@@ -9018,374 +8704,6 @@ document.head.appendChild(style);
 
 
 
-// ══════════════════════════════════════════════════════════════
-// AUTH SYSTEM — Firebase Auth + Firestore
-// ══════════════════════════════════════════════════════════════
-
-function authShowLogin()    { document.getElementById('auth-login-form').style.display=''; document.getElementById('auth-register-form').style.display='none'; }
-function authShowRegister() { document.getElementById('auth-register-form').style.display=''; document.getElementById('auth-login-form').style.display='none'; }
-function authShowError(id, msg) { const e=document.getElementById(id); if(e){e.textContent=msg; e.style.display='block';} }
-function authClearError(id) { const e=document.getElementById(id); if(e) e.style.display='none'; }
-
-// ── Firebase init ─────────────────────────────────────────────
-// Load the SDK from JS, in order, without blocking first paint. Before, the two
-// <script> tags in <head> were synchronous: offline, the page waited on gstatic
-// and then init() crashed on the missing `firebase` global.
-let _fbLoadTried = false;
-function loadFirebaseSDK() {
-  if (_fbLoadTried) return;
-  _fbLoadTried = true;
-  if (typeof firebase !== 'undefined') { fbInit(); return; }
-  const add = (src) => new Promise((res, rej) => {
-    const el = document.createElement('script');
-    el.src = src; el.async = true; el.onload = res; el.onerror = () => rej(new Error('load failed: ' + src));
-    document.head.appendChild(el);
-  });
-  add('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js')
-    .then(() => add('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js'))
-    .then(() => fbInit())
-    .catch(() => {
-      // Offline / blocked: local-only mode. Tell the user why sign-in is unavailable.
-      const note = document.getElementById('auth-offline-note');
-      if (note) { note.textContent = t('offlineAuth'); note.style.display = 'block'; }
-      _fbLoadTried = false; // allow a retry later (e.g. from authShowOverlay)
-    });
-}
-function fbInit() {
-  if (_fbApp) return;
-  if (typeof firebase === 'undefined') return;
-  const note = document.getElementById('auth-offline-note');
-  if (note) note.style.display = 'none';
-  _fbApp = firebase.initializeApp({
-    apiKey:            "AIzaSyAdcdsA3V3CevO70yV1wj67TFNil9XDdQI",
-    authDomain:        "vortelio-3e7a8.firebaseapp.com",
-    projectId:         "vortelio-3e7a8",
-    storageBucket:     "vortelio-3e7a8.firebasestorage.app",
-    messagingSenderId: "359636664531",
-    appId:             "1:359636664531:web:17ec1ebaaadcb0806d1426",
-    measurementId:     "G-BRF27E6S0S"
-  });
-  _fbAuth = firebase.auth();
-
-  _fbAuth.onAuthStateChanged(async (user) => {
-    _fbUser = user;
-    if (user) {
-      try {
-        _fbIdToken = await user.getIdToken();
-        // Sync user with Firestore (create if new)
-        const r = await fetch('/api/auth/verify', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ id_token: _fbIdToken })
-        });
-        const d = await r.json();
-        if (!d.error) _fbProfile = d;
-      } catch(e) { console.warn('Firebase sync error:', e); }
-    } else {
-      _fbIdToken = null;
-      _fbProfile = null;
-    }
-    authApplySession();
-  });
-
-  // Refresh token before it expires (every 50 min)
-  setInterval(async () => {
-    if (_fbUser) { try { _fbIdToken = await _fbUser.getIdToken(true); } catch(e) {} }
-  }, 50 * 60 * 1000);
-}
-
-// ── Session helpers ───────────────────────────────────────────
-function authGetSession() {
-  if (_fbUser) {
-    return {
-      email:  _fbUser.email,
-      name:   _fbUser.displayName || _fbUser.email,
-      avatar: _fbUser.photoURL || null,
-      google: (_fbUser.providerData||[]).some(p => p.providerId === 'google.com'),
-      plan:   _fbProfile ? _fbProfile.plan : 'free',
-      uid:    _fbUser.uid,
-      firebase: true
-    };
-  }
-  // Fallback: guest session
-  try { const s = JSON.parse(localStorage.getItem('vortelio_session')||'null'); return (s && s.guest) ? s : null; }
-  catch { return null; }
-}
-
-function authApplySession() {
-  const overlay  = document.getElementById('auth-overlay');
-  const tbAvatar = document.getElementById('topbar-avatar');
-  const tbName   = document.getElementById('topbar-username');
-  const planBadge = document.getElementById('topbar-plan-badge');
-  const acctPlan  = document.getElementById('acct-plan-badge');
-  const savedBtn  = document.getElementById('acct-saved-chats-btn');
-  if (!overlay) return;
-
-  const s = authGetSession();
-  if (s) {
-    overlay.style.display = 'none';
-    if (_onbDeferred) setTimeout(maybeShowOnboarding, 250);
-    const initial = (s.name || s.email || 'G').slice(0,1).toUpperCase();
-    if (tbAvatar) {
-      if (s.avatar) {
-        tbAvatar.innerHTML = `<img src="${esc(s.avatar)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`;
-      } else {
-        tbAvatar.textContent = initial;
-        tbAvatar.style.background = s.guest ? 'var(--text3)' : 'var(--accent)';
-      }
-    }
-    if (tbName) tbName.textContent = s.guest ? 'Guest' : (s.name || s.email || 'Account');
-    // Plan badge
-    const plan = (s.plan || 'free').toUpperCase();
-    if (planBadge) { if (!s.guest) { planBadge.textContent = plan; planBadge.style.display = ''; planBadge.style.background = plan==='PRO'?'#7c3aed':plan==='ENTERPRISE'?'#0891b2':'var(--accent)'; } else planBadge.style.display='none'; }
-    if (acctPlan) { if (!s.guest) { acctPlan.textContent = plan; acctPlan.style.display=''; acctPlan.style.background = plan==='PRO'?'#7c3aed':plan==='ENTERPRISE'?'#0891b2':'var(--accent)'; } else acctPlan.style.display='none'; }
-    // Saved chats + API keys buttons (only for Firebase users)
-    if (savedBtn) savedBtn.style.display = s.firebase ? '' : 'none';
-    const apiKeysBtn = document.getElementById('acct-apikeys-btn');
-    if (apiKeysBtn) apiKeysBtn.style.display = s.firebase ? '' : 'none';
-  } else {
-    overlay.style.display = 'flex';
-    if (tbAvatar) { tbAvatar.textContent = '?'; tbAvatar.style.background = 'var(--text3)'; tbAvatar.innerHTML='?'; }
-    if (tbName)   tbName.textContent = 'Account';
-    if (planBadge) planBadge.style.display = 'none';
-    if (acctPlan)  acctPlan.style.display  = 'none';
-    if (savedBtn)  savedBtn.style.display  = 'none';
-    authShowLogin();
-    const errEl = document.getElementById('auth-err');
-    if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
-  }
-}
-
-// ── Login / Register / Google ─────────────────────────────────
-async function authLogin() {
-  authClearError('auth-err');
-  const email = document.getElementById('auth-email').value.trim();
-  const pwd   = document.getElementById('auth-pwd').value;
-  if (!email || !pwd) { authShowError('auth-err', 'Please fill in all fields'); return; }
-  if (!_fbAuth) { authShowError('auth-err', t('offlineAuth')); loadFirebaseSDK(); return; }
-  const btn = document.querySelector('#auth-login-form .auth-submit');
-  if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
-  try {
-    await _fbAuth.signInWithEmailAndPassword(email, pwd);
-  } catch(e) {
-    authShowError('auth-err', fbErrorMsg(e));
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Sign in'; }
-  }
-}
-
-async function authRegister() {
-  authClearError('auth-reg-err');
-  const name  = document.getElementById('auth-name').value.trim();
-  const email = document.getElementById('auth-reg-email').value.trim();
-  const pwd   = document.getElementById('auth-reg-pwd').value;
-  if (!name || !email || !pwd) { authShowError('auth-reg-err', 'Please fill in all fields'); return; }
-  if (pwd.length < 8) { authShowError('auth-reg-err', 'Password must be at least 8 characters'); return; }
-  if (!_fbAuth) { authShowError('auth-reg-err', t('offlineAuth')); loadFirebaseSDK(); return; }
-  const btn = document.querySelector('#auth-register-form .auth-submit');
-  if (btn) { btn.disabled = true; btn.textContent = 'Creating account…'; }
-  try {
-    const cred = await _fbAuth.createUserWithEmailAndPassword(email, pwd);
-    await cred.user.updateProfile({ displayName: name });
-    toast('Account created!', 'ok');
-  } catch(e) {
-    authShowError('auth-reg-err', fbErrorMsg(e));
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Create account'; }
-  }
-}
-
-function authGoogle() {
-  if (!_fbAuth) { authShowError('auth-err', t('offlineAuth')); loadFirebaseSDK(); return; }
-  const provider = new firebase.auth.GoogleAuthProvider();
-  _fbAuth.signInWithPopup(provider).catch(e => {
-    if (e.code !== 'auth/popup-closed-by-user') toast('' + fbErrorMsg(e), 'err');
-  });
-}
-
-function authLogout() {
-  if (_fbAuth) {
-    _fbAuth.signOut();
-  } else {
-    localStorage.removeItem('vortelio_session');
-    authApplySession();
-  }
-  toast('Signed out');
-}
-
-function authSkip() {
-  localStorage.setItem('vortelio_session', JSON.stringify({email:'', name:'Guest', avatar:null, guest:true}));
-  authApplySession();
-}
-
-function authShowOverlay() {
-  const overlay = document.getElementById('auth-overlay');
-  if (!overlay) return;
-  if (!_fbAuth) loadFirebaseSDK(); // retry the SDK if the first attempt failed
-  authShowLogin();
-  const errEl = document.getElementById('auth-err');
-  if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
-  overlay.style.display = 'flex';
-  setTimeout(() => { const el = document.getElementById('auth-email'); if (el) el.focus(); }, 50);
-}
-
-function fbErrorMsg(e) {
-  const m = {
-    'auth/user-not-found':        'Account not found',
-    'auth/wrong-password':        'Incorrect password',
-    'auth/invalid-credential':    'Incorrect email or password',
-    'auth/email-already-in-use':  'Email already registered',
-    'auth/weak-password':         'Password too weak (min. 6 characters)',
-    'auth/invalid-email':         'Invalid email address',
-    'auth/too-many-requests':     'Too many attempts. Try again later.',
-    'auth/network-request-failed':'Network error — check your connection',
-  };
-  return m[e.code] || e.message || 'Authentication error';
-}
-
-// ── Change password ───────────────────────────────────────────
-function acctChangePassword() {
-  closeAcctMenu();
-  if (!_fbUser || _fbUser.providerData?.some(p => p.providerId === 'google.com')) return;
-  const newPwd = prompt('New password (min. 8 characters):');
-  if (!newPwd) return;
-  if (newPwd.length < 8) { toast('Password too short', 'err'); return; }
-  _fbUser.updatePassword(newPwd)
-    .then(() => toast('Password updated', 'ok'))
-    .catch(e => toast('' + fbErrorMsg(e), 'err'));
-}
-
-// ── Init auth on start ────────────────────────────────────────
-(function initAuth() {
-  setTimeout(() => {
-    const card = document.querySelector('.auth-card');
-    if (card && !document.getElementById('auth-skip')) {
-      const skip = document.createElement('div');
-      skip.id = 'auth-skip';
-      skip.style.cssText = 'text-align:center;font-size:11px;color:var(--text3);margin-top:14px';
-      skip.innerHTML = '<button type="button" style="cursor:pointer;color:var(--text2);font:inherit;font-size:13px;border:none;background:none;padding:8px" onclick="authSkip()"></button>';
-      skip.querySelector('button').textContent = t('authSkip');
-      card.appendChild(skip);
-    }
-  }, 100);
-})();
-
-// ── Saved Chats ───────────────────────────────────────────────
-let _savedChats = [];
-
-function openSavedChats() {
-  closeAcctMenu();
-  const overlay = document.getElementById('saved-chats-overlay');
-  if (!overlay) return;
-  overlay.style.display = 'flex';
-  loadCloudChats();
-}
-
-function closeSavedChats() {
-  const overlay = document.getElementById('saved-chats-overlay');
-  if (overlay) overlay.style.display = 'none';
-}
-
-// Cloud chats (Firebase account) — distinct from loadSavedChats(), which
-// restores the local sidebar history from localStorage. Two functions with the
-// same name used to collide: the cloud one overwrote the local one and the
-// sidebar history was never rendered on startup.
-async function loadCloudChats() {
-  const list = document.getElementById('saved-chats-list');
-  if (!list) return;
-  list.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:16px">Loading…</div>';
-  try {
-    const r = await fetch('/api/chats');
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    _savedChats = d.chats || [];
-    if (!_savedChats.length) {
-      list.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:16px">No saved chats yet.</div>';
-      return;
-    }
-    list.innerHTML = _savedChats.map((c, i) => `
-      <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;hover:background:var(--bg2)" onmouseenter="this.style.background='var(--bg2)'" onmouseleave="this.style.background=''">
-        <div style="flex:1;min-width:0" onclick="loadSavedChat(${i})">
-          <div style="font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.title)}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px">${esc(c.model||'—')} · ${esc(new Date(c.updated_at).toLocaleDateString())}</div>
-        </div>
-        <button onclick="deleteSavedChat('${esc(c.id)}',this)" style="background:none;border:none;cursor:pointer;color:var(--text3);padding:4px;border-radius:4px;font-size:13px" title="Delete">🗑</button>
-      </div>`).join('');
-  } catch(e) {
-    list.innerHTML = `<div style="color:#dc2626;font-size:12px;padding:16px">${esc(e.message)}</div>`;
-  }
-}
-
-async function deleteSavedChat(chatId, btn) {
-  if (!confirm('Delete this chat?')) return;
-  try {
-    const r = await fetch('/api/chats/' + chatId, { method: 'DELETE' });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    if (_cloudChatId === chatId) _cloudChatId = null;
-    loadCloudChats();
-    toast('Chat deleted');
-  } catch(e) { toast('' + e.message, 'err'); }
-}
-
-function loadSavedChat(idx) {
-  const chat = _savedChats[idx];
-  if (!chat) return;
-  closeSavedChats();
-  const msgsEl = document.getElementById('msgs');
-  const welcome = document.getElementById('welcome');
-  if (!msgsEl) return;
-  // Restore the model's own context, not just the pixels: without this the
-  // next message is sent with an empty history.
-  chatHistory = (chat.messages || []).map(m => ({ role: m.role, content: m.content }));
-  _cloudChatId = chat.id || null;
-  currentChatId = null;              // cloud chat, not a local sidebar entry
-  msgsEl.style.display = 'block';
-  if (welcome) welcome.style.display = 'none';
-  // Use the same DOM shape the chat renders normally, otherwise the restored
-  // messages come back unstyled and later saves cannot read them.
-  msgsEl.innerHTML = chatHistory.map(m => m.role === 'user'
-    ? `<div class="msg-group msg-user"><div class="msg-inner"><div class="bubble">${esc(m.content)}</div></div></div>`
-    : `<div class="msg-group msg-ai"><div class="msg-inner"><div class="ai-avatar">VT</div><div class="content">${renderMessage(m.content || '', true)}</div></div></div>`
-  ).join('');
-  const sb = document.getElementById('save-chat-btn');
-  if (sb) sb.style.display = 'flex';
-  showPanel('chat');
-  const canvas = document.getElementById('canvas');
-  if (canvas) scrollBottom(canvas);
-  toast('Chat loaded: ' + chat.title + ' (' + chatHistory.filter(m => m.role === 'user').length + ' messages)');
-}
-
-// Id of the cloud chat currently open, so re-saving updates it instead of
-// creating a duplicate every time.
-let _cloudChatId = null;
-
-async function saveCurrentChat() {
-  if (!_fbUser) { toast('Sign in to save chats', 'err'); return; }
-  // chatHistory is the source of truth — scraping the DOM missed every message
-  // because the rendered markup uses .msg-group/.bubble, not .msg/.msg-content.
-  const messages = (chatHistory || [])
-    .filter(m => m && m.role && typeof m.content === 'string' && m.content !== '')
-    .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content, timestamp: new Date().toISOString() }));
-  if (!messages.length) { toast('No messages to save', 'err'); return; }
-  const firstUserMsg = messages.find(m => m.role === 'user');
-  const title = firstUserMsg ? firstUserMsg.content.slice(0, 60) : ('Chat ' + new Date().toLocaleDateString());
-  try {
-    const r = await fetch('/api/chats', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ id: _cloudChatId || '', title, model: selectedModel || '', messages })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    if (d.id) _cloudChatId = d.id;
-    toast('Chat saved', 'ok');
-  } catch(e) { toast('' + e.message, 'err'); }
-}
-
-// ══════════════════════════════════════════════════════════════
-// END AUTH SYSTEM
-// ══════════════════════════════════════════════════════════════
 
 // ══════════════════════════════════════════════════════════════
 // AGENT SYSTEM
@@ -9647,7 +8965,7 @@ async function agentStart(id) {
       window.open('http://localhost:' + port, '_blank');
       toast('' + (a && a.name ? a.name : 'Agent') + ' avviato — apro l\'interfaccia…', 'ok');
     } else if (a && a.state && a.state.running) {
-      toast('▶ ' + (a && a.name ? a.name : 'Agent') + ' avviato (nessuna interfaccia web — è da terminale)', 'ok');
+      toast('▶ ' + (a && a.name ? a.name : 'Agent') + ' ' + tr('started (no web page: it runs in the terminal)'), 'ok');
     } else if (d.healthy) {
       toast('Agent started and ready!', 'ok');
     } else {
@@ -9850,440 +9168,9 @@ async function sendAgentMsg() {
 // END AGENT SYSTEM
 // ══════════════════════════════════════════════════════════════
 
-// ══════════════════════════════════════════════════════════════
-// ☁️ CLOUD MODELS PANEL (Vortelio Cloud via OpenRouter)
-// ══════════════════════════════════════════════════════════════
+// Cloud providers with their key status (/api/cloud/providers).
+let _cloudProviders = [];
 
-// Sentinel — replaced below. Old CLOUD_PROVIDERS kept for reference but unused.
-const _CLOUD_PROVIDERS_REMOVED = [
-  // ── Ollama Cloud ─────────────────────────────────────────────
-  // API: https://api.ollama.com  |  POST /api/chat  |  Authorization: Bearer <KEY>
-  // Streaming: NDJSON ({"message":{"content":"..."},"done":false})
-  { id:'ollama_cloud', name:'Ollama Cloud', icon:'🦙',
-    baseURL:'https://ollama.com', apiKeyRequired:true,
-    keyLabel:'API Key from ollama.com/settings/keys',
-    // Ollama cloud uses OpenAI-compatible endpoint /v1/chat/completions
-    // Auth: Authorization: Bearer <key>
-    endpoint:'/v1/chat/completions', protocol:'openai',
-    models:[
-      {id:'kimi-k2.5:cloud',          label:'Kimi K2.5 (cloud)'},
-      {id:'kimi-k2-thinking:cloud',   label:'Kimi K2 Thinking (cloud)'},
-      {id:'glm-5:cloud',              label:'GLM-5 (cloud)'},
-      {id:'minimax-m2.7:cloud',       label:'MiniMax M2.7 (cloud)'},
-      {id:'qwen3.5:cloud',            label:'Qwen 3.5 (cloud)'},
-      {id:'qwen3-coder-next:cloud',   label:'Qwen3 Coder Next (cloud)'},
-      {id:'deepseek-v3.2:cloud',      label:'DeepSeek V3.2 (cloud)'},
-      {id:'gpt-oss:120b-cloud',       label:'GPT-OSS 120B (cloud)'},
-      {id:'gpt-oss:20b-cloud',        label:'GPT-OSS 20B (cloud)'},
-      {id:'gemma4:27b-cloud',         label:'Gemma 4 27B (cloud)'},
-      {id:'nemotron-3-super:cloud',   label:'Nemotron-3 Super (cloud)'},
-    ]
-  },
-  // ── Ollama locale ─────────────────────────────────────────────
-  // API: http://localhost:11434  |  POST /api/chat  |  no auth (o Bearer opzionale)
-  // Streaming: NDJSON
-  { id:'ollama_local', name:'Ollama (local)', icon:'🦙',
-    baseURL:'http://localhost:11434', apiKeyRequired:false,
-    keyLabel:'Ollama URL (default: http://localhost:11434)',
-    endpoint:'/api/chat', protocol:'ollama', isLocal:true,
-    fetchLive:true,
-    models:[
-      {id:'llama3.2:3b',      label:'Llama 3.2 3B'},
-      {id:'llama3.1:8b',      label:'Llama 3.1 8B'},
-      {id:'qwen2.5:7b',       label:'Qwen 2.5 7B'},
-      {id:'phi4:latest',      label:'Phi-4'},
-      {id:'gemma3:4b',        label:'Gemma 3 4B'},
-      {id:'deepseek-r1:7b',   label:'DeepSeek R1 7B'},
-      {id:'mistral:7b',       label:'Mistral 7B'},
-    ]
-  },
-  // ── OpenAI ───────────────────────────────────────────────────
-  // API: https://api.openai.com  |  POST /v1/chat/completions  |  Authorization: Bearer sk-...
-  // Streaming: SSE (data: {"choices":[{"delta":{"content":"..."}}]})
-  { id:'openai', name:'OpenAI', icon:'🟢',
-    baseURL:'https://api.openai.com', apiKeyRequired:true,
-    keyLabel:'API Key (sk-...)',
-    endpoint:'/v1/chat/completions', protocol:'openai',
-    models:[
-      {id:'gpt-4o',           label:'GPT-4o'},
-      {id:'gpt-4o-mini',      label:'GPT-4o Mini'},
-      {id:'gpt-4.5-preview',  label:'GPT-4.5 Preview'},
-      {id:'o1-mini',          label:'o1 Mini'},
-      {id:'o3-mini',          label:'o3 Mini'},
-    ]
-  },
-  // ── Anthropic Claude ─────────────────────────────────────────
-  // API: https://api.anthropic.com  |  POST /v1/messages
-  // Headers: x-api-key: sk-ant-...  +  anthropic-version: 2023-06-01  +  content-type
-  // Body: {model, max_tokens, messages:[{role,content}]}
-  // Streaming: SSE con event types (content_block_delta → delta.text)
-  { id:'anthropic', name:'Anthropic', icon:'🧠',
-    baseURL:'https://api.anthropic.com', apiKeyRequired:true,
-    keyLabel:'API Key (sk-ant-...)',
-    endpoint:'/v1/messages', protocol:'anthropic',
-    models:[
-      {id:'claude-3-5-sonnet-20241022', label:'Claude 3.5 Sonnet'},
-      {id:'claude-3-opus-20240229',     label:'Claude 3 Opus'},
-      {id:'claude-3-5-haiku-20241022',  label:'Claude 3.5 Haiku'},
-    ]
-  },
-  // ── Google Gemini ────────────────────────────────────────────
-  // API: https://generativelanguage.googleapis.com
-  // POST /v1beta/models/{model}:streamGenerateContent?key={API_KEY}
-  // Body: {contents:[{parts:[{text}]}]}
-  // Streaming: NDJSON con candidates[0].content.parts[0].text
-  { id:'gemini', name:'Google Gemini', icon:'♊',
-    baseURL:'https://generativelanguage.googleapis.com', apiKeyRequired:true,
-    keyLabel:'API Key (AIza...) — aistudio.google.com',
-    endpoint:'/v1beta/models/{model}:streamGenerateContent', protocol:'gemini',
-    models:[
-      {id:'gemini-2.5-flash',  label:'Gemini 2.5 Flash ✓ (funziona)'},
-      {id:'gemini-2.5-pro',    label:'Gemini 2.5 Pro ✓'},
-      {id:'gemini-2.0-flash',  label:'Gemini 2.0 Flash'},
-    ]
-  },
-  // ── OpenRouter ───────────────────────────────────────────────
-  // API: https://openrouter.ai  |  POST /api/v1/chat/completions  |  Bearer sk-or-...
-  { id:'openrouter', name:'OpenRouter', icon:'🔀',
-    baseURL:'https://openrouter.ai', apiKeyRequired:true,
-    keyLabel:'API Key (sk-or-...)',
-    endpoint:'/api/v1/chat/completions', protocol:'openai',
-    models:[
-      {id:'anthropic/claude-sonnet-4-5',       label:'Claude Sonnet 4.5'},
-      {id:'openai/gpt-4o',                     label:'GPT-4o'},
-      {id:'google/gemini-2.0-flash',           label:'Gemini 2.0 Flash'},
-      {id:'meta-llama/llama-3.3-70b-instruct', label:'Llama 3.3 70B'},
-      {id:'deepseek/deepseek-r1',              label:'DeepSeek R1'},
-    ]
-  },
-];
-
-// ── State (BYOK — bring your own key) ─────────────────────────
-let cloudSelectedModel    = '';
-let cloudSelectedProvider = '';
-let cloudHistory          = [];
-let cloudAbortCtrl        = null;
-let _cloudProviders       = [];
-
-// ── Panel entry ───────────────────────────────────────────────
-// BYOK: no subscription. Anyone can use cloud models by entering their own
-// provider API keys. Always show the chat; load providers + key status.
-async function cloudPanelEnter() {
-  document.getElementById('cloud-gate-screen').style.display = 'none';
-  document.getElementById('cloud-chat-screen').style.display = 'flex';
-  document.getElementById('cloud-newchat-btn').style.display = 'flex';
-  await cloudLoadProviders();
-}
-
-async function cloudLoadProviders() {
-  try {
-    const r = await apiFetch('/api/cloud/providers');
-    const d = await r.json();
-    _cloudProviders = d.providers || [];
-  } catch(_) { _cloudProviders = []; }
-  cloudBuildModelDD();
-}
-
-// Prompt for an API key for a provider and store it server-side.
-async function cloudSetKey(provId, hint) {
-  const p = _cloudProviders.find(x => x.id === provId);
-  const name = p ? p.name : provId;
-  const cur = prompt('Enter your ' + name + ' API key' + (hint ? '\nGet one: ' + hint : '') + '\n\n(Leave empty to remove the saved key)');
-  if (cur === null) return;
-  try {
-    if (cur.trim() === '') {
-      await apiFetch('/api/cloud/key', { method:'DELETE', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider: provId}) });
-      toast('Key removed for ' + name);
-    } else {
-      await apiFetch('/api/cloud/key', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider: provId, key: cur.trim()}) });
-      toast('Key saved for ' + name);
-    }
-    await cloudLoadProviders();
-  } catch(e) { toast('' + e.message, 'err'); }
-}
-
-function cloudShowGate(loggedIn) {
-  document.getElementById('cloud-gate-screen').style.display = '';
-  document.getElementById('cloud-chat-screen').style.display = 'none';
-  document.getElementById('cloud-newchat-btn').style.display = 'none';
-  const signInBtn = document.querySelector('#cloud-pricing-grid button[onclick="cloudGateSignIn()"]');
-  if (signInBtn) { if (loggedIn) { signInBtn.textContent = 'Current plan'; signInBtn.disabled = true; } else { signInBtn.textContent = 'Sign in free'; signInBtn.disabled = false; } }
-}
-
-function cloudGateSignIn() { authShowOverlay(); }
-
-function cloudShowChat(plan) {
-  document.getElementById('cloud-gate-screen').style.display = 'none';
-  document.getElementById('cloud-chat-screen').style.display = 'flex';
-  document.getElementById('cloud-newchat-btn').style.display = 'flex';
-  cloudBuildModelDD();
-  cloudLoadUsage();
-}
-
-function cloudBuildModelDD() {
-  const dd = document.getElementById('cloud-model-dd');
-  if (!_cloudProviders.length) {
-    dd.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--text3)">No providers available.</div>';
-    return;
-  }
-  let html = '';
-  for (const p of _cloudProviders) {
-    const dot = p.has_key ? '🟢' : '🔑';
-    const title = p.has_key ? 'Change API key' : 'Add your API key';
-    html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em">
-      <span>${esc(p.name)}</span>
-      <span style="cursor:pointer;font-size:12px" title="${title}" onclick="event.stopPropagation();cloudSetKey('${esc(p.id)}','${esc(p.key_hint||'')}')">${dot}</span>
-    </div>`;
-    for (const m of (p.models || [])) {
-      const sel = (p.id === cloudSelectedProvider && m.id === cloudSelectedModel) ? ' sel' : '';
-      const dim = p.has_key ? '' : 'opacity:.45;';
-      html += `<div class="dd-item${sel}" style="${dim}" onclick="cloudSelectModel('${esc(p.id)}','${esc(m.id)}','${esc(m.label)}')">${esc(m.label)}</div>`;
-    }
-  }
-  dd.innerHTML = html;
-}
-
-async function cloudLoadUsage() {
-  try {
-    const r = await apiFetch('/api/proxy/usage');
-    const d = await r.json();
-    const lbl = document.getElementById('cloud-usage-lbl');
-    if (!lbl) return;
-    const used  = (d.usage?.tokens_in||0) + (d.usage?.tokens_out||0);
-    const limit = d.limit || 0;
-    if (limit > 0) lbl.textContent = `${(used/1000).toFixed(0)}k / ${(limit/1000).toFixed(0)}k tokens (${Math.min(100,Math.round(used/limit*100))}%)`;
-  } catch(_) {}
-}
-
-async function cloudUpgrade(plan) {
-  const s = authGetSession();
-  if (!s || s.guest) { authShowOverlay(); return; }
-  try {
-    const origin = location.origin;
-    const r = await apiFetch('/api/stripe/checkout', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({plan, success_url: origin+'/?upgraded=1', cancel_url: origin+'/'}),
-    });
-    const d = await r.json();
-    if (d.url) { window.open(d.url, '_blank'); }
-    else toast('' + (d.error || 'Checkout error'), 'err');
-  } catch(e) { toast('' + e.message, 'err'); }
-}
-
-// ── Render provider cards (legacy stub) ──────────────────────
-function renderCloudProviderCards() { /* replaced by cloudPanelEnter */ }
-
-
-// cloudSaveKey / cloudDeleteKey removed — no longer needed (proxy model, no user API keys)
-
-function cloudSelectModel(provId, modelId, label) {
-  cloudSelectedProvider = provId;
-  cloudSelectedModel = modelId;
-  document.getElementById('cloud-model-lbl').textContent = label;
-  document.querySelectorAll('#cloud-model-dd .dd-item').forEach(x => x.classList.remove('sel'));
-  closeAllDD();
-  const p = _cloudProviders.find(x => x.id === provId);
-  if (p && !p.has_key) {
-    toast('Add your ' + p.name + ' API key to use this model', 'err');
-    cloudSetKey(provId, p.key_hint || '');
-  }
-}
-
-function cloudNewChat() {
-  cloudHistory = [];
-  document.getElementById('cloud-welcome').style.display = 'flex';
-  document.getElementById('cloud-msgs').style.display = 'none';
-  document.getElementById('cloud-msgs').innerHTML = '';
-  toast('New conversation');
-}
-
-// ── Input ─────────────────────────────────────────────────────
-function onCloudKey(e) {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendCloudMsg(); }
-}
-
-function setCloudGenerating(on) {
-  const btn = document.getElementById('cloud-send-btn');
-  const si  = document.getElementById('cloud-send-icon');
-  const xi  = document.getElementById('cloud-stop-icon');
-  if (on) {
-    btn.onclick = () => { if (cloudAbortCtrl) { cloudAbortCtrl.abort(); cloudAbortCtrl = null; } setCloudGenerating(false); };
-    btn.style.background = '#dc2626';
-    si.style.display = 'none'; xi.style.display = 'block';
-  } else {
-    btn.onclick = sendCloudMsg;
-    btn.style.background = '';
-    si.style.display = 'block'; xi.style.display = 'none';
-  }
-}
-
-// ── Send message (Vortelio Cloud proxy) ───────────────────────
-async function sendCloudMsg() {
-  const inp  = document.getElementById('cloud-inp');
-  const text = inp.value.trim();
-  if (!text) return;
-  if (!cloudSelectedProvider || !cloudSelectedModel) { toast('Select a model first', 'err'); return; }
-  inp.value = ''; autoSize(inp);
-
-  // Build UI bubbles
-  document.getElementById('cloud-welcome').style.display = 'none';
-  const msgs   = document.getElementById('cloud-msgs');
-  const canvas = document.getElementById('cloud-canvas');
-  msgs.style.display = 'block';
-
-  const userDiv = document.createElement('div');
-  userDiv.className = 'msg-group msg-user';
-  userDiv.innerHTML = `<div class="msg-inner"><div class="bubble">${esc(text)}</div></div>`;
-  msgs.appendChild(userDiv);
-  cloudHistory.push({role:'user', content:text});
-
-  const aiDiv   = document.createElement('div');
-  aiDiv.className = 'msg-group msg-ai';
-  const inner   = document.createElement('div'); inner.className = 'msg-inner';
-  const avatar  = document.createElement('div'); avatar.className = 'ai-avatar';
-  avatar.textContent = '☁️'; avatar.style.background = '#6366f1';
-  const content = document.createElement('div'); content.className = 'content';
-  const pulse   = document.createElement('div'); pulse.className = 'dot-pulse';
-  pulse.innerHTML = '<span></span><span></span><span></span>';
-  content.appendChild(pulse);
-  inner.appendChild(avatar); inner.appendChild(content);
-  aiDiv.appendChild(inner);  msgs.appendChild(aiDiv);
-  scrollBottom(canvas);
-  setCloudGenerating(true);
-  cloudAbortCtrl = new AbortController();
-
-  let fullText = '';
-
-  try {
-    // ════════════════════════════════════════════════════════
-    // BYOK — uniform SSE from /api/cloud/chat ({"delta":"..."})
-    // The server calls the provider directly with the user's own key.
-    // ════════════════════════════════════════════════════════
-    const payload = {
-      provider: cloudSelectedProvider,
-      model: cloudSelectedModel,
-      messages: [...cloudHistory.slice(0,-1), {role:'user', content:text}],
-    };
-    // Same agentic capabilities as local models: web, tools, media, skills, MCP.
-    {
-      const dev = appMode === 'agent';
-      const ag = {
-        web_search: agentCfg.web || webOn,
-        builtins: agentCfg.builtins,
-        mcp: agentCfg.mcp,
-        coding: agentCfg.coding || dev,
-        media: agentCfg.media,
-        skills: agentCfg.skills,
-        mode: codeMode,
-        working_dir: dev ? (document.getElementById('dev-workspace').value.trim()) : '',
-        session_id: 'sess-' + Date.now()
-      };
-      if (ag.web_search || ag.builtins || ag.mcp || ag.coding || ag.media || (ag.skills && ag.skills.length)) {
-        payload.agentic = ag;
-      }
-    }
-    const r = await apiFetch('/api/cloud/chat', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(payload),
-      signal: cloudAbortCtrl.signal,
-    });
-    if (!r.ok) {
-      const d = await r.json().catch(()=>({}));
-      throw new Error(d.error || 'HTTP ' + r.status);
-    }
-    pulse.remove();
-    const tn = document.createElement('div'); tn.style.width='100%'; content.appendChild(tn);
-    const _cloudTB = {};
-    const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
-    outer: while (true) {
-      const {done, value} = await reader.read(); if (done) break;
-      buf += dec.decode(value, {stream:true});
-      const lines = buf.split('\n'); buf = lines.pop();
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        const raw = line.slice(6).trim();
-        if (raw === '[DONE]') break outer;
-        let ev;
-        try { ev = JSON.parse(raw); } catch(_) { continue; }
-        if (ev.error) throw new Error(ev.error);
-        // Agentic tool / media events (same shape as /api/generate).
-        if (ev.event) {
-          const data = ev.data || {};
-          if (ev.event === 'media_generated') { try { replaceOrInsertMedia(content, data, tn); } catch {} scrollBottom(canvas); continue; }
-        if (ev.event === 'notice') { if (data && data.text) { const bar=document.createElement('div'); bar.className='inline-notice'; bar.innerHTML='<span>ℹ️</span><span>'+esc(data.text)+'</span>'; content.insertBefore(bar, tn); } scrollBottom(canvas); continue; }
-          if (ev.event === 'approval_request') { try { content.insertBefore(cloudApprovalEl(data), tn); } catch {} scrollBottom(canvas); continue; }
-          if (ev.event === 'ask_user') { try { content.insertBefore(askUserEl(data), tn); } catch {} scrollBottom(canvas); continue; }
-          if (ev.event === 'tool_call')   { const blk = makeToolBlock(data); content.insertBefore(blk, tn); _cloudTB[data.id || data.call_id || ('t'+Object.keys(_cloudTB).length)] = blk; maybeAddMediaPlaceholder(content, tn, data.name); scrollBottom(canvas); continue; }
-          if (ev.event === 'tool_result') { fillToolResult(_cloudTB[data.id || data.call_id] || Object.values(_cloudTB).pop(), data); scrollBottom(canvas); continue; }
-          continue;
-        }
-        const d = ev.delta || '';
-        if (d) { fullText += d; scheduleRender(tn, () => renderMessage(fullText)); }
-      }
-    }
-    flushRender(tn);
-    if (fullText) tn.innerHTML = renderMessage(fullText, true); // final render: drop "writing" badge on unclosed fences
-
-    cloudHistory.push({role:'assistant', content:fullText||'(empty response)'});
-    if (!fullText && content.querySelector('.dot-pulse')) { pulse.remove(); content.textContent='(empty response)'; }
-
-  } catch(e) {
-    if (content.querySelector('.dot-pulse')) pulse.remove();
-    if (e.name !== 'AbortError') {
-      content.innerHTML += `<span style="color:#dc2626">${esc(e.message)}</span>`;
-      toast('' + e.message, 'err');
-    } else if (!fullText) {
-      content.innerHTML += '<span style="color:var(--text3)">[cancelled]</span>';
-    }
-  }
-  cloudAbortCtrl = null;
-  setCloudGenerating(false);
-  scrollBottom(canvas);
-}
-
-// ══════════════════════════════════════════════════════════════
-// END CLOUD MODELS PANEL
-// ══════════════════════════════════════════════════════════════
-
-
-// ── Account dropdown ──────────────────────────────────────────
-function toggleAcctMenu() {
-  const menu = document.getElementById('acct-menu');
-  if (!menu) return;
-  const isOpen = menu.classList.contains('open');
-  closeAcctMenu();
-  if (!isOpen) {
-    const s = authGetSession();
-    if (!s) { authShowOverlay(); return; }
-    document.getElementById('acct-menu-name').textContent = s.name || s.email || 'Guest';
-    const emailEl = document.getElementById('acct-menu-email');
-    if (s.email && !s.guest) { emailEl.textContent = s.email; emailEl.style.display=''; }
-    else emailEl.style.display = 'none';
-    const typeEl = document.getElementById('acct-menu-type');
-    typeEl.textContent = s.google ? 'Google Account' : s.guest ? 'Guest' : 'Firebase Account';
-    const planBadge = document.getElementById('acct-plan-badge');
-    if (planBadge) {
-      const plan = (s.plan || 'free').toUpperCase();
-      if (!s.guest) { planBadge.textContent = plan; planBadge.style.display=''; planBadge.style.background = plan==='PRO'?'#7c3aed':plan==='ENTERPRISE'?'#0891b2':'var(--accent)'; }
-      else planBadge.style.display='none';
-    }
-    const pwdBtn = document.getElementById('acct-change-pwd');
-    if (pwdBtn) pwdBtn.style.display = (!s.google && !s.guest && s.firebase) ? '' : 'none';
-    menu.classList.add('open');
-    setTimeout(() => document.addEventListener('click', _acctOutsideClick, {once:true}), 10);
-  }
-}
-function _acctOutsideClick(e) {
-  if (!e.target.closest('#acct-menu') && !e.target.closest('#topbar-auth-btn')) closeAcctMenu();
-}
-function closeAcctMenu() { document.getElementById('acct-menu')?.classList.remove('open'); }
-function acctOpenSettings() { closeAcctMenu(); openSettings(); }
-function acctLogout() { closeAcctMenu(); authLogout(); }
-// acctChangePassword defined in AUTH SYSTEM section above (Firebase version)
-function _acctChangePwdOld() { // kept for reference, replaced by Firebase version
-}
 
 // ══════════════════════════════════════════════════════════════
 // ADVANCED TOOLS PANEL
@@ -10318,7 +9205,7 @@ async function ragIngest() {
   const rawText = document.getElementById('rag-docs').value.trim();
   if (!model || !rawText) { toast('Select model and paste documents', 'err'); return; }
   const el = document.getElementById('rag-ingest-result');
-  el.textContent = 'Ingesting…';
+  el.textContent = 'Adding…';
   try {
     const r = await fetch('/api/rag/ingest', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -10742,127 +9629,6 @@ async function saveServerConfig() {
 // END ADVANCED TOOLS PANEL
 // ══════════════════════════════════════════════════════════════
 
-// ══════════════════════════════════════════════════════════════
-// API KEYS PANEL
-// ══════════════════════════════════════════════════════════════
-
-function openAPIKeys() {
-  closeAcctMenu();
-  const overlay = document.getElementById('apikeys-overlay');
-  if (!overlay) return;
-  overlay.style.display = 'flex';
-  loadAPIKeys();
-  loadProxyUsage();
-}
-function closeAPIKeys() {
-  const el = document.getElementById('apikeys-overlay');
-  if (el) el.style.display = 'none';
-}
-
-async function loadAPIKeys() {
-  const list = document.getElementById('apikeys-list');
-  if (!list) return;
-  list.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:8px 0">Loading…</div>';
-  try {
-    const r = await fetch('/api/user/apikeys');
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    const keys = d.keys || [];
-    if (!keys.length) {
-      list.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:8px 0">No API keys yet. Generate one below.</div>';
-      return;
-    }
-    list.innerHTML = keys.map(k => `
-      <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:13px;font-weight:500">${esc(k.name)}</div>
-          <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:2px">${esc(k.key_prefix)}••••••••••••••••</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px">Created ${esc(new Date(k.created_at).toLocaleDateString())}</div>
-        </div>
-        <button onclick="revokeAPIKey('${esc(k.id)}',this)" style="background:none;border:1px solid #dc2626;color:#dc2626;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">Revoke</button>
-      </div>`).join('');
-  } catch(e) {
-    list.innerHTML = `<div style="color:#dc2626;font-size:12px">${esc(e.message)}</div>`;
-  }
-}
-
-async function generateAPIKey() {
-  const nameEl = document.getElementById('apikey-name');
-  const name = nameEl ? nameEl.value.trim() || 'API Key' : 'API Key';
-  const btn = document.getElementById('apikey-gen-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Generating…'; }
-  try {
-    const r = await fetch('/api/user/apikeys', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ name })
-    });
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    // Show raw key — visible once only
-    const resultEl = document.getElementById('apikey-result');
-    if (resultEl) {
-      resultEl.innerHTML = `
-        <div style="background:#052e16;border:1px solid #16a34a;border-radius:8px;padding:14px;margin-top:14px">
-          <div style="color:#4ade80;font-size:12px;margin-bottom:8px;font-weight:600">Key generated — copy it now, it won't be shown again!</div>
-          <div style="font-family:var(--mono);font-size:13px;color:#86efac;word-break:break-all;user-select:all;cursor:copy" onclick="navigator.clipboard.writeText('${esc(d.key)}').then(()=>toast('Copied!','ok'))">${esc(d.key)}</div>
-          <div style="font-size:11px;color:#4ade80;margin-top:8px">Click key to copy</div>
-        </div>`;
-    }
-    if (nameEl) nameEl.value = '';
-    loadAPIKeys();
-    toast('API key generated', 'ok');
-  } catch(e) {
-    toast('' + e.message, 'err');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '+ Generate Key'; }
-  }
-}
-
-async function revokeAPIKey(keyId, btn) {
-  if (!confirm('Revoke this API key? It will stop working immediately.')) return;
-  btn.disabled = true;
-  try {
-    const r = await fetch('/api/user/apikeys/' + keyId, { method: 'DELETE' });
-    const d = await r.json();
-    if (d.error) throw new Error(d.error);
-    loadAPIKeys();
-    toast('Key revoked');
-  } catch(e) { toast('' + e.message, 'err'); btn.disabled = false; }
-}
-
-async function loadProxyUsage() {
-  const el = document.getElementById('proxy-usage-bar');
-  if (!el) return;
-  try {
-    const r = await fetch('/api/proxy/usage');
-    const d = await r.json();
-    if (d.error) { el.innerHTML = ''; return; }
-    const used = (d.usage.tokens_in||0) + (d.usage.tokens_out||0);
-    const limit = d.limit || 0;
-    const pct = limit > 0 ? Math.min(100, Math.round(used/limit*100)) : 0;
-    const planColor = d.plan==='enterprise'?'#0891b2':d.plan==='pro'?'#7c3aed':'var(--text3)';
-    el.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span style="font-size:12px;font-weight:600">${esc((d.plan||'free').toUpperCase())} Plan</span>
-        <span style="font-size:11px;color:var(--text3)">${fmtTokens(used)} / ${limit>0?fmtTokens(limit):'∞'} tokens</span>
-      </div>
-      ${limit > 0 ? `<div style="height:6px;background:var(--bg3);border-radius:3px;overflow:hidden">
-        <div style="height:100%;width:${pct}%;background:${planColor};border-radius:3px;transition:.3s"></div>
-      </div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px">Resets on the 1st · ${esc(d.month)}</div>` : ''}`;
-  } catch(e) { el.innerHTML = ''; }
-}
-
-function fmtTokens(n) {
-  if (n >= 1000000) return (n/1000000).toFixed(1)+'M';
-  if (n >= 1000) return (n/1000).toFixed(0)+'K';
-  return String(n);
-}
-
-// ══════════════════════════════════════════════════════════════
-// END API KEYS PANEL
-// ══════════════════════════════════════════════════════════════
 
 // ══════════════════════════════════════════════════════════════
 // CREWAI STUDIO PANEL
@@ -10900,15 +9666,21 @@ async function crewRefreshList() {
   await Promise.all([_crewLoadCrews(), _crewLoadProviders()]);
 }
 
+function crewNotRunning() {
+  const el = document.getElementById('crew-list-el');
+  if (el) el.innerHTML = `<div style="color:var(--text2);font-size:13px;line-height:1.5;margin-bottom:10px">CrewAI is not running. Install or start it from Agents.</div><button class="btn primary" onclick="sideGo('agents')">Open Agents</button>`;
+}
+
 async function _crewLoadCrews() {
   try {
     const r = await fetch(CREW_API + '/config/crews');
+    if (r.status === 503) { crewNotRunning(); return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     crewList = await r.json();
     renderCrewList();
   } catch(e) {
     const el = document.getElementById('crew-list-el');
-    if (el) el.innerHTML = `<div style="color:#dc2626;font-size:12px">CrewAI Studio not started or error: ${esc(e.message)}</div>`;
+    if (el) el.innerHTML = `<div style="color:#dc2626;font-size:12px">Could not load the crews: ${esc(e.message)}</div>`;
   }
 }
 
@@ -11103,7 +9875,7 @@ function crewTaskCard(t, i, agentOpts) {
         </div>
         <div>
           <label style="font-size:11px;color:var(--text3);display:block;margin-bottom:3px">Descrizione *</label>
-          <textarea class="inp" style="width:100%;padding:6px;font-size:12px;resize:vertical;min-height:60px" placeholder="Cosa deve fare questo task..."
+          <textarea class="inp" style="width:100%;padding:6px;font-size:12px;resize:vertical;min-height:60px" placeholder="What should this task do?"
             oninput="crewTaskField(${i},'description',this.value)">${esc(t.description||'')}</textarea>
         </div>
         <div>
@@ -11387,103 +10159,9 @@ if (document.readyState === "loading") {
 </script>
 
 
-<!-- ── API KEYS OVERLAY ──────────────────────────────────────── -->
-<div id="apikeys-overlay" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.5);align-items:center;justify-content:center">
-  <div style="background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius);width:min(560px,94vw);max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)">
-      <div style="font-size:14px;font-weight:600">API Keys &amp; Usage</div>
-      <button onclick="closeAPIKeys()" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:18px;line-height:1;padding:2px 6px">×</button>
-    </div>
-    <div style="overflow-y:auto;flex:1;padding:18px">
-      <!-- Usage bar -->
-      <div id="proxy-usage-bar" style="margin-bottom:20px"></div>
-
-      <!-- Premium models -->
-      <div style="font-size:13px;font-weight:600;margin-bottom:10px">Available Cloud Models</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Use these models via <code style="font-size:11px">/api/proxy/chat</code> (OpenAI-compatible)</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:20px">
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">claude-sonnet-4-5</span><br><span style="color:#7c3aed;font-size:10px;font-weight:600">PRO</span></div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">gpt-4o / gpt-4o-mini</span><br><span style="color:#7c3aed;font-size:10px;font-weight:600">PRO</span></div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">gemini-2.0-flash</span><br><span style="color:#7c3aed;font-size:10px;font-weight:600">PRO</span></div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">llama-3.3-70b</span><br><span style="color:#7c3aed;font-size:10px;font-weight:600">PRO</span></div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">claude-opus-4-5</span><br><span style="color:#0891b2;font-size:10px;font-weight:600">ENTERPRISE</span></div>
-        <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-size:11px"><span style="font-family:var(--mono)">openai/o3 · o4-mini</span><br><span style="color:#0891b2;font-size:10px;font-weight:600">ENTERPRISE</span></div>
-      </div>
-
-      <!-- API Endpoint -->
-      <div style="font-size:13px;font-weight:600;margin-bottom:8px">Endpoint</div>
-      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px;font-family:var(--mono);font-size:11px;color:var(--text2);margin-bottom:20px;word-break:break-all">
-        POST http://localhost:11500/api/proxy/chat<br>
-        Authorization: Bearer vt_live_…<br>
-        Content-Type: application/json<br><br>
-        {"model":"anthropic/claude-sonnet-4-5","messages":[{"role":"user","content":"Hello"}]}
-      </div>
-
-      <!-- Keys list -->
-      <div style="font-size:13px;font-weight:600;margin-bottom:10px">Your API Keys</div>
-      <div id="apikeys-list"></div>
-
-      <!-- Generate -->
-      <div style="margin-top:16px;display:flex;gap:8px;align-items:center">
-        <input id="apikey-name" class="tool-input" placeholder="Key name (e.g. My App)" style="flex:1">
-        <button id="apikey-gen-btn" class="btn" onclick="generateAPIKey()">+ Generate Key</button>
-      </div>
-      <div id="apikey-result"></div>
-    </div>
-  </div>
-</div>
-
-<!-- ── SAVED CHATS OVERLAY ───────────────────────────────────── -->
-<div id="saved-chats-overlay" style="display:none;position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.5);align-items:center;justify-content:center">
-  <div style="background:var(--bg1);border:1px solid var(--border);border-radius:var(--radius);width:min(520px,94vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)">
-      <div style="font-size:14px;font-weight:600">Saved Chats</div>
-      <button onclick="closeSavedChats()" style="background:none;border:none;cursor:pointer;color:var(--text3);font-size:18px;line-height:1;padding:2px 6px">×</button>
-    </div>
-    <div id="saved-chats-list" style="overflow-y:auto;flex:1"></div>
-    <div style="padding:12px 16px;border-top:1px solid var(--border);display:flex;justify-content:flex-end">
-      <button class="btn" onclick="saveCurrentChat()">Save current chat</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── ACCOUNT DROPDOWN ─────────────────────────────────────── -->
 <div class="act-pop" id="act-pop" onclick="event.stopPropagation()">
   <div class="act-head"><span id="act-head-title">Running now</span><small id="act-head-gpu"></small></div>
   <div class="act-list" id="act-list"></div>
-</div>
-<div class="acct-menu" id="acct-menu">
-  <div class="acct-header">
-    <div class="acct-name" id="acct-menu-name">—</div>
-    <div class="acct-email" id="acct-menu-email" style="display:none"></div>
-    <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
-      <div class="acct-email" id="acct-menu-type" style="color:var(--accent);font-size:10px">Local account</div>
-      <span id="acct-plan-badge" style="display:none;font-size:9px;font-weight:700;background:var(--accent);color:#fff;padding:1px 6px;border-radius:8px;letter-spacing:.5px"></span>
-    </div>
-  </div>
-  <div style="padding:4px 0">
-    <button class="acct-item" id="acct-saved-chats-btn" onclick="openSavedChats()" style="display:none">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h10v8H2z"/><path d="M4 5h6M4 7h4"/></svg>
-      Saved Chats
-    </button>
-    <button class="acct-item" id="acct-apikeys-btn" onclick="openAPIKeys()" style="display:none">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="8" r="3"/><path d="M7.5 5.5L13 1M11 3l1 1"/></svg>
-      API Keys &amp; Usage
-    </button>
-    <button class="acct-item" onclick="acctOpenSettings()">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3.05 3.05l1.06 1.06M11.89 11.89l1.06 1.06M3.05 12.95l1.06-1.06M11.89 4.11l1.06-1.06"/></svg>
-      Settings
-    </button>
-    <button class="acct-item" onclick="acctChangePassword()" id="acct-change-pwd" style="display:none">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="6" width="10" height="7" rx="1"/><path d="M4.5 6V4a2.5 2.5 0 015 0v2"/><circle cx="7" cy="9.5" r="1"/></svg>
-      Change password
-    </button>
-    <div class="acct-sep"></div>
-    <button class="acct-item danger" onclick="acctLogout()">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 7h7m-3-3l3 3-3 3"/><path d="M9 4V2H2v10h7v-2"/></svg>
-      <span data-i18n="authLogout">Sign out</span>
-    </button>
-  </div>
 </div>
 <script>
 // ── Audio studio ───────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -136,8 +137,10 @@ func (m *Manager) AddServer(cfg ServerConfig) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, exists := m.servers[cfg.Name]; !exists {
+	if old, exists := m.servers[cfg.Name]; !exists {
 		m.order = append(m.order, cfg.Name)
+	} else if old.client != nil {
+		old.client.Close() // replaced: don't leave its process running
 	}
 	s := &liveServer{cfg: cfg, status: "disabled"}
 	m.servers[cfg.Name] = s
@@ -264,18 +267,50 @@ func (p *mcpProvider) Tools() []runtime.ToolDef {
 }
 
 func (p *mcpProvider) Execute(name, argsJSON string) (string, error) {
+	s, tool := p.m.find(name)
+	if s == nil {
+		return "", fmt.Errorf("unknown MCP tool: %s", name)
+	}
 	p.m.mu.RLock()
-	defer p.m.mu.RUnlock()
-	for _, sname := range p.m.order {
-		s := p.m.servers[sname]
-		if s.status != "connected" || s.client == nil {
+	client := s.client
+	p.m.mu.RUnlock()
+	err := errServerGone
+	var out string
+	if client != nil {
+		// Called without the lock: a slow tool must not freeze the settings.
+		out, err = client.CallTool(tool, json.RawMessage(argsJSON))
+	}
+	if !errors.Is(err, errServerGone) {
+		return out, err
+	}
+	// The server crashed or was restarted: connect again and retry once.
+	p.m.mu.Lock()
+	if s.client == client && s.cfg.Enabled {
+		p.m.connect(s)
+	}
+	client = s.client
+	lastErr := s.lastErr
+	p.m.mu.Unlock()
+	if client == nil {
+		return "", fmt.Errorf("MCP server %s stopped and could not be restarted: %s", s.cfg.Name, lastErr)
+	}
+	return client.CallTool(tool, json.RawMessage(argsJSON))
+}
+
+// find returns the server and the original name of a namespaced tool.
+func (m *Manager) find(name string) (*liveServer, string) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, sname := range m.order {
+		s := m.servers[sname]
+		if s.status != "connected" {
 			continue
 		}
 		for _, t := range s.tools {
 			if toolKey(s.cfg.Name, t.Name) == name {
-				return s.client.CallTool(t.Name, json.RawMessage(argsJSON))
+				return s, t.Name
 			}
 		}
 	}
-	return "", fmt.Errorf("unknown MCP tool: %s", name)
+	return nil, ""
 }

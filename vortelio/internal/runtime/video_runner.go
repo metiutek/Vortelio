@@ -207,7 +207,7 @@ except ImportError:
     from diffusers.utils import export_to_video
     import torch
 
-print("VORTELIO_PROGRESS:5:Controllo file modello...")
+print("VORTELIO_PROGRESS:5:Checking the model files...")
 model_path = r"""%s"""
 
 # Auto-download config.json if missing (happens with models installed in old pullai versions)

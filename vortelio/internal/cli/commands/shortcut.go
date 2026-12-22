@@ -29,17 +29,17 @@ func (c *InstallAppCommand) Name() string      { return "install-app" }
 func (c *InstallAppCommand) Run(args []string) error {
 	path, err := createAppShortcut(true)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "❌  Impossibile creare la scorciatoia: %v\n", err)
+		fmt.Fprintf(os.Stderr, "❌  Could not create the shortcut: %v\n", err)
 		return nil
 	}
-	fmt.Printf("✅  Vortelio aggiunto al menu del sistema: %s\n", path)
+	fmt.Printf("✅  Vortelio added to the system menu: %s\n", path)
 	switch runtime.GOOS {
 	case "windows":
-		fmt.Println("    Cerca \"Vortelio\" nella barra di ricerca di Windows.")
+		fmt.Println("    Search \"Vortelio\" in the Windows search bar.")
 	case "darwin":
-		fmt.Println("    Cercalo con Spotlight (⌘+Spazio) o in Applicazioni.")
+		fmt.Println("    Find it with Spotlight (⌘+Space) or in Applications.")
 	default:
-		fmt.Println("    Compare nel menu applicazioni del desktop.")
+		fmt.Println("    It appears in the desktop applications menu.")
 	}
 	return nil
 }
@@ -60,6 +60,9 @@ func shortcutMarkerPath() string {
 // never blocks or fails a normal command.
 func EnsureAppShortcut() {
 	defer func() { _ = recover() }()
+	if os.Getenv("VORTELIO_HOME") != "" {
+		return // a separate or portable setup must not take over the installed app's entry
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return
@@ -115,7 +118,7 @@ func createAppShortcut(force bool) (string, error) {
 func createWindowsShortcut(exe string) (string, error) {
 	appData := os.Getenv("APPDATA")
 	if appData == "" {
-		return "", fmt.Errorf("APPDATA non impostato")
+		return "", fmt.Errorf("APPDATA is not set")
 	}
 	lnk := filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Vortelio.lnk")
 	ico := iconPath()
@@ -127,7 +130,7 @@ func createWindowsShortcut(exe string) (string, error) {
 		fmt.Sprintf("$s.IconLocation = %s;", psQuote(ico)),
 		fmt.Sprintf("$s.WorkingDirectory = %s;", psQuote(filepath.Dir(exe))),
 		"$s.WindowStyle = 7;", // start minimized so the console doesn't flash over the app window
-		"$s.Description = 'Vortelio — AI locale';",
+		"$s.Description = 'Vortelio — local AI';",
 		"$s.Save();",
 	}, " ")
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", ps)
@@ -197,7 +200,7 @@ func createLinuxDesktop(exe string) (string, error) {
 		"[Desktop Entry]",
 		"Type=Application",
 		"Name=Vortelio",
-		"Comment=AI locale — apri la GUI",
+		"Comment=Local AI — open the app",
 		"Exec=" + exe + " gui",
 		"Icon=" + ico,
 		"Terminal=false",

@@ -347,7 +347,7 @@ sys.exit(1)
 func (c *QuantizeCommand) requantizeGGUFPython(inputPath, format, outputPath string) error {
 	pythonBin := internalruntime.FindPython()
 	if pythonBin == "" {
-		return fmt.Errorf("python3 not found. Installa llama.cpp per requantizzare GGUF")
+		return fmt.Errorf("python3 not found. Install llama.cpp to requantize GGUF")
 	}
 
 	inputPath = strings.ReplaceAll(inputPath, `\`, `/`)

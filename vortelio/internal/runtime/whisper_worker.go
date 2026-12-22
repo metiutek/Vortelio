@@ -37,7 +37,7 @@ const whisperWorkerScript = `import sys, json
 try:
     from faster_whisper import WhisperModel
 except Exception:
-    print(json.dumps({"error": "faster-whisper non installato"}), flush=True)
+    print(json.dumps({"error": "faster-whisper is not installed"}), flush=True)
     sys.exit(1)
 _tag = sys.argv[1] if len(sys.argv) > 1 else "base"
 _m = {"large":"large-v3","large-v3":"large-v3","large-v2":"large-v2","medium":"medium",
@@ -103,14 +103,14 @@ func TranscribeViaWorker(modelTag, audioPath string, hw *Hardware) (string, erro
 	line, err := w.stdout.ReadString('\n')
 	if err != nil {
 		dropWorker(w)
-		return "", fmt.Errorf("worker non risponde: %w", err)
+		return "", fmt.Errorf("the speech worker does not answer: %w", err)
 	}
 	var res struct {
 		Text  string `json:"text"`
 		Error string `json:"error"`
 	}
 	if e := json.Unmarshal([]byte(strings.TrimSpace(line)), &res); e != nil {
-		return "", fmt.Errorf("output worker non valido: %s", strings.TrimSpace(line))
+		return "", fmt.Errorf("invalid answer from the speech worker: %s", strings.TrimSpace(line))
 	}
 	if res.Error != "" {
 		return "", fmt.Errorf("%s", res.Error)
@@ -157,7 +157,7 @@ func (w *whisperWorker) close() {
 func startWhisperWorker(tag string) (*whisperWorker, error) {
 	py := FindPython()
 	if py == "" {
-		return nil, fmt.Errorf("python3 non trovato")
+		return nil, fmt.Errorf("python3 not found")
 	}
 	tmp, err := os.CreateTemp("", "vortelio-whisper-worker-*.py")
 	if err != nil {
@@ -199,7 +199,7 @@ func startWhisperWorker(tag string) (*whisperWorker, error) {
 	case r := <-ch:
 		if r.err != nil {
 			w.close()
-			return nil, fmt.Errorf("avvio worker fallito: %w", r.err)
+			return nil, fmt.Errorf("the speech worker did not start: %w", r.err)
 		}
 		var got struct {
 			Ready   bool   `json:"ready"`
@@ -216,6 +216,6 @@ func startWhisperWorker(tag string) (*whisperWorker, error) {
 		return w, nil
 	case <-time.After(180 * time.Second):
 		w.close()
-		return nil, fmt.Errorf("timeout caricamento modello Whisper")
+		return nil, fmt.Errorf("the Whisper model took too long to load")
 	}
 }

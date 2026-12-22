@@ -123,6 +123,11 @@ func applySkills(system string, ids []string) string {
 	return strings.Join(parts, "\n\n")
 }
 
+// validSkillID reports whether id is safe as a file name inside the skills folder.
+func validSkillID(id string) bool {
+	return id != "" && !strings.ContainsAny(id, `/\:*?"<>|`+"\x00") && strings.Trim(id, ". ") != ""
+}
+
 var skillIDRE = regexp.MustCompile(`[^a-z0-9_-]+`)
 
 // GET  /api/skills        — list skills
@@ -135,6 +140,9 @@ func saveSkillContent(id, name, description, body string) (string, error) {
 	}
 	if id == "" {
 		return "", fmt.Errorf("could not derive a valid skill id")
+	}
+	if !validSkillID(id) {
+		return "", fmt.Errorf("invalid skill id %q", id)
 	}
 	content := "---\nname: " + name + "\ndescription: " + description + "\n---\n" + body
 	if err := os.MkdirAll(skillsDir(), 0755); err != nil {
@@ -165,21 +173,9 @@ func handleSkills(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, 400, "name is required")
 			return
 		}
-		id := req.ID
-		if id == "" {
-			id = skillIDRE.ReplaceAllString(strings.ToLower(strings.ReplaceAll(req.Name, " ", "-")), "")
-		}
-		if id == "" {
-			jsonError(w, 400, "could not derive a valid skill id")
-			return
-		}
-		content := "---\nname: " + req.Name + "\ndescription: " + req.Description + "\n---\n" + req.Body
-		if err := os.MkdirAll(skillsDir(), 0755); err != nil {
-			jsonError(w, 500, err.Error())
-			return
-		}
-		if err := os.WriteFile(filepath.Join(skillsDir(), id+".md"), []byte(content), 0644); err != nil {
-			jsonError(w, 500, err.Error())
+		id, err := saveSkillContent(req.ID, req.Name, req.Description, req.Body)
+		if err != nil {
+			jsonError(w, 400, err.Error())
 			return
 		}
 		respond(w, 200, map[string]interface{}{"status": "saved", "id": id, "skills": listSkills()})
@@ -206,6 +202,10 @@ func handleSkillDelete(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, 400, "cannot delete a built-in skill")
 			return
 		}
+	}
+	if !validSkillID(req.ID) {
+		jsonError(w, 400, "invalid skill id")
+		return
 	}
 	if err := os.Remove(filepath.Join(skillsDir(), req.ID+".md")); err != nil && !os.IsNotExist(err) {
 		jsonError(w, 500, err.Error())

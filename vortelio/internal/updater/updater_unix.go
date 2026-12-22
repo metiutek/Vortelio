@@ -19,7 +19,7 @@ func shellQuote(s string) string {
 func StartDetached(restartGUI bool) (StartResult, error) {
 	uv, err := exec.LookPath("uv")
 	if err != nil {
-		return StartResult{}, errors.New("uv non trovato nel PATH. Installa uv e riprova")
+		return StartResult{}, errors.New("uv was not found. Install it with `pip install uv` and try again")
 	}
 	return startUnixUpdater(uv, os.Getpid(), restartGUI, filepath.Join(os.TempDir(), "vortelio-update.log"))
 }
@@ -49,7 +49,7 @@ echo "Exit code: $code" >> "$log"
 	}
 	return StartResult{
 		Started: true,
-		Message: "Aggiornamento avviato. Vortelio si chiudera' e uv installera' la nuova versione.",
+		Message: "Update started. Vortelio will close and install the new version.",
 		LogPath: logPath,
 	}, nil
 }

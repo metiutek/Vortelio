@@ -1,16 +1,15 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/vortelio/vortelio/internal/hub"
 	"github.com/vortelio/vortelio/internal/runtime"
+	"github.com/vortelio/vortelio/internal/version"
 )
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -179,13 +178,15 @@ func handleCompare(w http.ResponseWriter, r *http.Request) {
 	}
 
 	results := make([]result, len(req.Models))
-	var wg sync.WaitGroup
 	hw := getHardware()
+	// One at a time: with room for a single model, parallel loads would cancel
+	// each other.
 
 	for i, modelRef := range req.Models {
-		wg.Add(1)
-		go func(i int, modelRef string) {
-			defer wg.Done()
+		if r.Context().Err() != nil {
+			return
+		}
+		func() {
 			start := time.Now()
 			results[i].Model = modelRef
 			ref, err := hub.ParseModelRef(modelRef)
@@ -205,6 +206,7 @@ func handleCompare(w http.ResponseWriter, r *http.Request) {
 			}
 			var buf strings.Builder
 			err = runner.StreamWithOpts(runtime.StreamOpts{
+				Ctx:    r.Context(),
 				Prompt: req.Prompt,
 				System: req.System,
 			}, func(tok string) { buf.WriteString(tok) }, nil)
@@ -213,9 +215,8 @@ func handleCompare(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				results[i].Error = err.Error()
 			}
-		}(i, modelRef)
+		}()
 	}
-	wg.Wait()
 
 	respond(w, 200, map[string]interface{}{
 		"prompt":  req.Prompt,
@@ -275,6 +276,7 @@ func handleStructured(w http.ResponseWriter, r *http.Request) {
 
 	var buf strings.Builder
 	err = runner.StreamWithOpts(runtime.StreamOpts{
+		Ctx:    r.Context(),
 		Prompt: req.Prompt,
 		System: sys,
 		Format: formatStr,
@@ -368,6 +370,7 @@ func handleSummarize(w http.ResponseWriter, r *http.Request) {
 	for i, c := range chunks {
 		var buf strings.Builder
 		err := runner.StreamWithOpts(runtime.StreamOpts{
+			Ctx:    r.Context(),
 			Prompt: c,
 			System: stylePrompt,
 		}, func(tok string) { buf.WriteString(tok) }, nil)
@@ -384,6 +387,7 @@ func handleSummarize(w http.ResponseWriter, r *http.Request) {
 		combined := strings.Join(partials, "\n\n---\n\n")
 		var buf strings.Builder
 		err := runner.StreamWithOpts(runtime.StreamOpts{
+			Ctx:    r.Context(),
 			Prompt: combined,
 			System: "Merge these partial summaries into one. " + stylePrompt,
 		}, func(tok string) { buf.WriteString(tok) }, nil)
@@ -472,6 +476,7 @@ func handleThink(w http.ResponseWriter, r *http.Request) {
 
 	var thinkBuf, answerBuf strings.Builder
 	err = runner.StreamWithOpts(runtime.StreamOpts{
+		Ctx:       r.Context(),
 		Prompt:    req.Prompt,
 		System:    sys,
 		Think:     true,
@@ -499,7 +504,7 @@ func handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 		"info": map[string]string{
 			"title":       "Vortelio API",
 			"description": "Local AI platform — Ollama-compatible + multimodal + agents",
-			"version":     "1.0.0",
+			"version":     version.Version,
 		},
 		"servers": []map[string]string{{"url": "/"}},
 		"paths": map[string]interface{}{
@@ -556,6 +561,3 @@ func opSpec(method, desc string) map[string]interface{} {
 		},
 	}
 }
-
-// Avoid unused import warning when context unused in this build
-var _ = context.Background

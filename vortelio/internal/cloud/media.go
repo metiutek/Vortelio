@@ -90,7 +90,7 @@ func GenerateMedia(providerID, key, model, prompt string) ([]byte, string, error
 			return genFal(key, model, prompt, p.Type)
 		}
 	}
-	return nil, "", fmt.Errorf("provider non supportato: %s", providerID)
+	return nil, "", fmt.Errorf("unsupported provider: %s", providerID)
 }
 
 func genOpenAIImage(key, model, prompt string) ([]byte, string, error) {
@@ -203,7 +203,7 @@ func genFal(key, model, prompt, mediaType string) ([]byte, string, error) {
 	}
 	url, ext := falAssetURL(raw, mediaType)
 	if url == "" {
-		return nil, "", fmt.Errorf("fal.ai: nessun output (%s)", truncate(string(raw), 200))
+		return nil, "", fmt.Errorf("fal.ai: no output (%s)", truncate(string(raw), 200))
 	}
 	return download(url, ext)
 }

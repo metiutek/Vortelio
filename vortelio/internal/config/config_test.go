@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -67,5 +68,18 @@ func TestLoad_fromFile(t *testing.T) {
 	}
 	if cfg.CloudTimeoutSec != 60 {
 		t.Errorf("CloudTimeoutSec = %d, want 60", cfg.CloudTimeoutSec)
+	}
+}
+
+func TestSaveKeepsUnknownSettings(t *testing.T) {
+	t.Setenv("VORTELIO_HOME", t.TempDir())
+	path := filepath.Join(HomeDir(), "config.json")
+	os.WriteFile(path, []byte(`{"port":1,"from_another_version":"keep"}`), 0600)
+	if err := Save(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if !strings.Contains(string(b), `"from_another_version": "keep"`) || strings.Contains(string(b), `"port": 1,`) {
+		t.Fatalf("%s", b)
 	}
 }

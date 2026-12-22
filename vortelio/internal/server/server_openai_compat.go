@@ -30,6 +30,11 @@ type openAIChatRequest struct {
 	Temperature    *float64        `json:"temperature"`
 	TopP           *float64        `json:"top_p"`
 	MaxTokens      *int            `json:"max_tokens"`
+	MaxCompletion  *int            `json:"max_completion_tokens"` // newer name of max_tokens
+	Presence       *float64        `json:"presence_penalty"`
+	Frequency      *float64        `json:"frequency_penalty"`
+	Effort         string          `json:"reasoning_effort"`
+	StreamOptions  *streamOptions  `json:"stream_options"`
 	Seed           *int            `json:"seed"`
 	Stop           json.RawMessage `json:"stop"`
 	Tools          json.RawMessage `json:"tools"`       // OpenAI-style tool definitions
@@ -40,13 +45,42 @@ type openAIChatRequest struct {
 	} `json:"response_format"`
 }
 
+type streamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
+}
+
 type openAICompletionRequest struct {
-	Model       string   `json:"model"`
-	Prompt      string   `json:"prompt"`
-	Suffix      string   `json:"suffix"`
-	Stream      *bool    `json:"stream"`
-	Temperature *float64 `json:"temperature"`
-	MaxTokens   *int     `json:"max_tokens"`
+	Model         string          `json:"model"`
+	Prompt        json.RawMessage `json:"prompt"` // string or [string]
+	Suffix        string          `json:"suffix"`
+	Stream        *bool           `json:"stream"`
+	Temperature   *float64        `json:"temperature"`
+	TopP          *float64        `json:"top_p"`
+	Seed          *int            `json:"seed"`
+	Stop          json.RawMessage `json:"stop"`
+	MaxTokens     *int            `json:"max_tokens"`
+	StreamOptions *streamOptions  `json:"stream_options"`
+}
+
+// stringOrList reads a field that may be "a" or ["a","b"].
+func stringOrList(raw json.RawMessage) []string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		if s == "" {
+			return nil
+		}
+		return []string{s}
+	}
+	var list []string
+	json.Unmarshal(raw, &list)
+	return list
+}
+
+func openAIUsage(s *runtime.GenStats) map[string]int {
+	return map[string]int{
+		"prompt_tokens": s.PromptTokens, "completion_tokens": s.EvalTokens,
+		"total_tokens": s.PromptTokens + s.EvalTokens,
+	}
 }
 
 // ── GET /v1/models ────────────────────────────────────────────────────────────
@@ -148,7 +182,7 @@ func handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Not a local model — try routing it to a configured cloud provider so
 		// /v1 is a unified gateway (local + cloud). Model ids are "provider/model".
-		if proxyCloudChatCompletion(w, req.Model, rawBody) {
+		if proxyCloudChatCompletion(r.Context(), w, req.Model, rawBody) {
 			return
 		}
 		jsonError(w, 404, err.Error())
@@ -157,6 +191,16 @@ func handleOpenAIChatCompletions(w http.ResponseWriter, r *http.Request) {
 
 	serveLocalChat(w, r, req, model)
 }
+
+// openAIFinish maps the end of a generation to an OpenAI finish_reason.
+func openAIFinish(s *runtime.GenStats) string {
+	switch s.FinishReason {
+	case "length", "tool_calls":
+		return s.FinishReason
+	}
+	return "stop"
+}
+
 func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatRequest, model *hub.Model) {
 	hw := getHardware()
 	runner, err := runtime.GlobalModelManager.GetOrLoad(model, hw, 0)
@@ -168,7 +212,7 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 	// Build options
 	opts := runtime.LLMOptions{}
 	if req.Temperature != nil {
-		opts.Temperature = *req.Temperature
+		opts.Temperature, opts.TemperatureOn = *req.Temperature, true
 	}
 	if req.TopP != nil {
 		opts.TopP = *req.TopP
@@ -176,9 +220,19 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 	if req.MaxTokens != nil {
 		opts.MaxTokens = *req.MaxTokens
 	}
+	if req.MaxCompletion != nil {
+		opts.MaxTokens = *req.MaxCompletion
+	}
+	if req.Presence != nil {
+		opts.PresencePenalty = *req.Presence
+	}
+	if req.Frequency != nil {
+		opts.FrequencyPenalty = *req.Frequency
+	}
 	if req.Seed != nil {
 		opts.Seed = *req.Seed
 	}
+	opts.Stop = stringOrList(req.Stop)
 
 	// Format
 	var formatStr string
@@ -228,7 +282,11 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 		Options:     opts,
 		Format:      formatStr,
 		ClientTools: req.Tools,
+		ToolChoice:  req.ToolChoice,
+		Think:       req.Effort != "" && req.Effort != "none" && req.Effort != "minimal",
 	}
+	var stats runtime.GenStats
+	sopts.Stats = &stats
 
 	stream := false
 	if req.Stream != nil {
@@ -258,7 +316,7 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 			if stream {
 				// stream each tool_call as a delta chunk
 				flusher, canFlush := w.(http.Flusher)
-				for i, tc := range oaiCalls {
+				for i := range oaiCalls {
 					delta := map[string]interface{}{"tool_calls": []map[string]interface{}{
 						{"index": i, "id": calls[i].ID, "type": "function",
 							"function": map[string]string{
@@ -266,15 +324,13 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 								"arguments": calls[i].Function.Arguments,
 							}},
 					}}
-					toolReason := "tool_calls"
 					chunk := map[string]interface{}{
 						"id": reqID, "object": "chat.completion.chunk",
 						"created": created, "model": modelID,
 						"choices": []map[string]interface{}{
-							{"index": 0, "delta": delta, "finish_reason": toolReason},
+							{"index": 0, "delta": delta, "finish_reason": nil},
 						},
 					}
-					_ = tc
 					data, _ := json.Marshal(chunk)
 					fmt.Fprintf(w, "data: %s\n\n", data)
 					if canFlush {
@@ -293,14 +349,7 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 		w.Header().Set("Connection", "keep-alive")
 		flusher, canFlush := w.(http.Flusher)
 
-		sendChunk := func(content string, finishReason *string) {
-			delta := map[string]interface{}{}
-			if content != "" {
-				delta["content"] = content
-			}
-			if finishReason == nil && content == "" {
-				delta["role"] = "assistant"
-			}
+		sendChunk := func(delta map[string]interface{}, finishReason interface{}) {
 			chunk := map[string]interface{}{
 				"id": reqID, "object": "chat.completion.chunk",
 				"created": created, "model": modelID,
@@ -315,18 +364,30 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 			}
 		}
 
-		sendChunk("", nil) // role chunk
-
+		sendChunk(map[string]interface{}{"role": "assistant", "content": ""}, nil)
+		sopts.ThinkEmit = func(token string) {
+			sendChunk(map[string]interface{}{"reasoning_content": token}, nil)
+		}
 		runErr := runner.StreamWithOpts(sopts, func(token string) {
-			sendChunk(token, nil)
+			sendChunk(map[string]interface{}{"content": token}, nil)
 		}, nil)
 
-		stop := "stop"
 		if runErr != nil {
-			errMsg := "error"
-			sendChunk("[ERROR] "+runErr.Error(), &errMsg)
-		} else if sopts.ToolCallEmit == nil {
-			sendChunk("", &stop)
+			if r.Context().Err() != nil {
+				return // the client left
+			}
+			data, _ := json.Marshal(map[string]interface{}{"error": map[string]string{"message": runErr.Error(), "type": "server_error"}})
+			fmt.Fprintf(w, "data: %s\n\n", data)
+		} else {
+			// Exactly one final chunk, after the text or all the tool calls.
+			sendChunk(map[string]interface{}{}, openAIFinish(&stats))
+			if req.StreamOptions != nil && req.StreamOptions.IncludeUsage {
+				data, _ := json.Marshal(map[string]interface{}{
+					"id": reqID, "object": "chat.completion.chunk", "created": created, "model": modelID,
+					"choices": []interface{}{}, "usage": openAIUsage(&stats),
+				})
+				fmt.Fprintf(w, "data: %s\n\n", data)
+			}
 		}
 		fmt.Fprintf(w, "data: [DONE]\n\n")
 		if canFlush {
@@ -336,7 +397,8 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 	}
 
 	// Non-streaming
-	var fullResp strings.Builder
+	var fullResp, reasoning strings.Builder
+	sopts.ThinkEmit = func(token string) { reasoning.WriteString(token) }
 	runErr := runner.StreamWithOpts(sopts, func(token string) {
 		fullResp.WriteString(token)
 	}, nil)
@@ -358,20 +420,24 @@ func serveLocalChat(w http.ResponseWriter, r *http.Request, req openAIChatReques
 				},
 				"finish_reason": "tool_calls",
 			}},
-			"usage": map[string]int{"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+			"usage": openAIUsage(&stats),
 		})
 		return
 	}
 
+	message := map[string]string{"role": "assistant", "content": fullResp.String()}
+	if reasoning.Len() > 0 {
+		message["reasoning_content"] = reasoning.String()
+	}
 	respond(w, 200, map[string]interface{}{
 		"id": reqID, "object": "chat.completion",
 		"created": created, "model": modelID,
 		"choices": []map[string]interface{}{{
 			"index":         0,
-			"message":       map[string]string{"role": "assistant", "content": fullResp.String()},
-			"finish_reason": "stop",
+			"message":       message,
+			"finish_reason": openAIFinish(&stats),
 		}},
-		"usage": map[string]int{"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+		"usage": openAIUsage(&stats),
 	})
 }
 
@@ -407,11 +473,18 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 
 	opts := runtime.LLMOptions{}
 	if req.Temperature != nil {
-		opts.Temperature = *req.Temperature
+		opts.Temperature, opts.TemperatureOn = *req.Temperature, true
 	}
 	if req.MaxTokens != nil {
 		opts.MaxTokens = *req.MaxTokens
 	}
+	if req.TopP != nil {
+		opts.TopP = *req.TopP
+	}
+	if req.Seed != nil {
+		opts.Seed = *req.Seed
+	}
+	opts.Stop = stringOrList(req.Stop)
 
 	// For completions, wrap the prompt as a user message
 	// If suffix is set, include it as a hint in system prompt (FIM approximation)
@@ -421,7 +494,7 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 	}
 	messages := []map[string]interface{}{
 		{"role": "system", "content": sysPrompt},
-		{"role": "user", "content": req.Prompt},
+		{"role": "user", "content": strings.Join(stringOrList(req.Prompt), "\n")},
 	}
 
 	sopts := runtime.StreamOpts{
@@ -429,6 +502,8 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 		Messages: messages,
 		Options:  opts,
 	}
+	var stats runtime.GenStats
+	sopts.Stats = &stats
 
 	stream := false
 	if req.Stream != nil {
@@ -462,16 +537,19 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 			}
 		}, nil)
 
-		stop := "stop"
-		_ = stop
+		finish := openAIFinish(&stats)
 		if runErr != nil {
-			finalChunk := map[string]interface{}{
-				"id": reqID, "object": "text_completion", "created": created, "model": modelID,
-				"choices": []map[string]interface{}{{"text": "", "index": 0, "finish_reason": "error"}},
-			}
-			data, _ := json.Marshal(finalChunk)
-			fmt.Fprintf(w, "data: %s\n\n", data)
+			finish = "error"
 		}
+		final := map[string]interface{}{
+			"id": reqID, "object": "text_completion", "created": created, "model": modelID,
+			"choices": []map[string]interface{}{{"text": "", "index": 0, "finish_reason": finish}},
+		}
+		if req.StreamOptions != nil && req.StreamOptions.IncludeUsage {
+			final["usage"] = openAIUsage(&stats)
+		}
+		data, _ := json.Marshal(final)
+		fmt.Fprintf(w, "data: %s\n\n", data)
 		fmt.Fprintf(w, "data: [DONE]\n\n")
 		if canFlush {
 			flusher.Flush()
@@ -493,9 +571,9 @@ func handleOpenAICompletions(w http.ResponseWriter, r *http.Request) {
 		"created": created,
 		"model":   modelID,
 		"choices": []map[string]interface{}{
-			{"text": fullResp.String(), "index": 0, "finish_reason": "stop"},
+			{"text": fullResp.String(), "index": 0, "finish_reason": openAIFinish(&stats)},
 		},
-		"usage": map[string]int{"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+		"usage": openAIUsage(&stats),
 	})
 }
 

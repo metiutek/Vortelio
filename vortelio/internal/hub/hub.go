@@ -217,7 +217,11 @@ func ParseModelRef(raw string) (*ModelRef, error) {
 	if name == "" {
 		return nil, fmt.Errorf("missing model name")
 	}
-	return &ModelRef{Type: modelType, Name: name, Tag: tag}, nil
+	ref := &ModelRef{Type: modelType, Name: name, Tag: tag}
+	if err := ref.valid(); err != nil {
+		return nil, err
+	}
+	return ref, nil
 }
 
 // ─── MODEL METADATA ──────────────────────────────────────────────────────────
@@ -312,8 +316,68 @@ func (s *ModelStore) Resolve(ref *ModelRef) (*Model, error) {
 	return m, nil
 }
 
+// Remove deletes a model. Copies (/api/copy, Modelfiles) share the weights of
+// the model they were made from, so files another model still uses are kept and
+// go away with the last model that needs them.
 func (s *ModelStore) Remove(ref *ModelRef) error {
-	return os.RemoveAll(filepath.Dir(s.manifestPath(ref)))
+	if err := ref.valid(); err != nil {
+		return err
+	}
+	dir := filepath.Dir(s.manifestPath(ref))
+	m, _ := s.loadManifest(s.manifestPath(ref))
+	all, _ := s.List()
+	usedByOthers := func(d string) bool {
+		for _, o := range all {
+			if o.Type == ref.Type && o.Name == ref.Name && o.Tag == ref.Tag {
+				continue
+			}
+			if inDir(d, o.LocalPath) || inDir(d, o.MmProjPath) {
+				return true
+			}
+		}
+		return false
+	}
+	if usedByOthers(dir) {
+		return os.Remove(s.manifestPath(ref))
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	// The weights may live in the folder of a model removed earlier.
+	if m != nil && m.LocalPath != "" {
+		owner := filepath.Dir(m.LocalPath)
+		if rel, err := filepath.Rel(s.baseDir, owner); err == nil && filepath.IsLocal(rel) &&
+			strings.Count(filepath.ToSlash(rel), "/") == 2 && owner != dir && !usedByOthers(owner) {
+			if _, err := os.Stat(filepath.Join(owner, "manifest.json")); os.IsNotExist(err) {
+				return os.RemoveAll(owner)
+			}
+		}
+	}
+	return nil
+}
+
+func inDir(dir, path string) bool {
+	if path == "" {
+		return false
+	}
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// valid rejects names that would leave the model's own folder: each part of a
+// reference is one directory name under models/.
+func (r *ModelRef) valid() error {
+	for _, p := range []string{r.Type, r.Name, r.Tag} {
+		if p == "" || strings.Trim(p, ". ") == "" || strings.ContainsAny(p, "\\:*?\"<>|\x00") || !filepath.IsLocal(filepath.FromSlash(p)) {
+			return fmt.Errorf("invalid model name %q", r.String())
+		}
+		for _, seg := range strings.Split(p, "/") {
+			if seg == "" || strings.Trim(seg, ". ") == "" {
+				return fmt.Errorf("invalid model name %q", r.String())
+			}
+		}
+	}
+	return nil
 }
 
 func (s *ModelStore) Rename(ref *ModelRef, displayName string) error {
@@ -327,6 +391,9 @@ func (s *ModelStore) Rename(ref *ModelRef, displayName string) error {
 
 func (s *ModelStore) Save(m *Model) error {
 	ref := &ModelRef{Type: m.Type, Name: m.Name, Tag: m.Tag}
+	if err := ref.valid(); err != nil {
+		return err
+	}
 	dir := filepath.Dir(s.manifestPath(ref))
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return err

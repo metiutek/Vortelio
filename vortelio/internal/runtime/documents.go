@@ -43,12 +43,12 @@ func RunCodeSnippet(language, code string) (string, error) {
 	case "python", "py", "python3":
 		py := FindPython()
 		if py == "" {
-			return "", fmt.Errorf("python3 non trovato")
+			return "", fmt.Errorf("python3 not found")
 		}
 		cmd = exec.CommandContext(ctx, py, write("s.py"))
 	case "javascript", "js", "node", "nodejs":
 		if look("node", "node.exe") == "" {
-			return "", fmt.Errorf("node non trovato")
+			return "", fmt.Errorf("node not found")
 		}
 		cmd = exec.CommandContext(ctx, "node", write("s.js"))
 	case "bash", "sh", "shell":
@@ -61,56 +61,57 @@ func RunCodeSnippet(language, code string) (string, error) {
 		cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", code)
 	case "go", "golang":
 		if look("go", "go.exe") == "" {
-			return "", fmt.Errorf("go non trovato")
+			return "", fmt.Errorf("go not found")
 		}
 		cmd = exec.CommandContext(ctx, "go", "run", write("s.go"))
 	case "ruby", "rb":
 		if look("ruby", "ruby.exe") == "" {
-			return "", fmt.Errorf("ruby non trovato")
+			return "", fmt.Errorf("ruby not found")
 		}
 		cmd = exec.CommandContext(ctx, "ruby", write("s.rb"))
 	case "php":
 		if look("php", "php.exe") == "" {
-			return "", fmt.Errorf("PHP non trovato")
+			return "", fmt.Errorf("PHP not found")
 		}
 		cmd = exec.CommandContext(ctx, "php", write("s.php"))
 	case "java":
 		if look("java", "java.exe") == "" {
-			return "", fmt.Errorf("java non trovato")
+			return "", fmt.Errorf("java not found")
 		}
 		cmd = exec.CommandContext(ctx, "java", write("s.java"))
 	case "c":
 		gcc := look("gcc", "gcc.exe", "cc")
 		if gcc == "" {
-			return "", fmt.Errorf("gcc non trovato")
+			return "", fmt.Errorf("gcc not found")
 		}
 		out := filepath.Join(dir, "a.exe")
 		if b, e := exec.CommandContext(ctx, gcc, write("s.c"), "-o", out).CombinedOutput(); e != nil {
-			return string(b), fmt.Errorf("compilazione fallita")
+			return string(b), fmt.Errorf("compilation failed")
 		}
 		cmd = exec.CommandContext(ctx, out)
 	case "cpp", "c++", "cc":
 		gpp := look("g++", "g++.exe", "clang++")
 		if gpp == "" {
-			return "", fmt.Errorf("g++ non trovato")
+			return "", fmt.Errorf("g++ not found")
 		}
 		out := filepath.Join(dir, "a.exe")
 		if b, e := exec.CommandContext(ctx, gpp, write("s.cpp"), "-o", out).CombinedOutput(); e != nil {
-			return string(b), fmt.Errorf("compilazione fallita")
+			return string(b), fmt.Errorf("compilation failed")
 		}
 		cmd = exec.CommandContext(ctx, out)
 	default:
-		return "", fmt.Errorf("linguaggio non supportato: %s", lang)
+		return "", fmt.Errorf("unsupported language: %s", lang)
 	}
 	cmd.Dir = dir
 	cmd = HideWindow(cmd)
+	cmd.WaitDelay = 2 * time.Second // a child may keep the output open past the timeout
 	out, runErr := cmd.CombinedOutput()
 	s := string(out)
 	if len(s) > 20000 {
-		s = s[:20000] + "\n…[output troncato]"
+		s = s[:20000] + "\n…[output truncated]"
 	}
 	if ctx.Err() == context.DeadlineExceeded {
-		return s + "\n…[interrotto dopo 30s]", nil
+		return s + "\n…[stopped after 30s]", nil
 	}
 	return s, runErr
 }
@@ -128,7 +129,7 @@ func CreateDocument(format, path, title, content string) (string, error) {
 			}
 		} else if format == "html" || format == "htm" {
 			body = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>" + htmlEsc(title) + "</title></head><body>\n" + content + "\n</body></html>"
-		} else if title != "" {
+		} else if title != "" && (format == "txt" || format == "") { // a title would break csv and json
 			body = title + "\n\n" + content
 		}
 		if err := os.WriteFile(path, []byte(body), 0644); err != nil {
@@ -140,7 +141,7 @@ func CreateDocument(format, path, title, content string) (string, error) {
 	case "pdf":
 		return path, writePDF(path, title, content)
 	default:
-		return "", fmt.Errorf("formato non supportato: %s (usa txt, md, html, csv, json, docx, pdf)", format)
+		return "", fmt.Errorf("unsupported format: %s (use txt, md, html, csv, json, docx, pdf)", format)
 	}
 }
 

@@ -2,6 +2,31 @@
 
 All notable changes to this project. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org).
 
+## [0.4.11] — 2026-12-22
+### Removed
+- **The Vortelio account**: sign-in, cloud-saved chats, plans, Stripe checkout and the OpenRouter proxy are gone from the app. It opens straight into the chat; local chats and cloud models with your own API key work as before. The Windows binary goes from 41.8 MB to 15.5 MB. Settings of older versions found in `config.json` are kept.
+### Security
+- Web pages from other sites can no longer drive the local server (Host, Origin and Sec-Fetch-Site are checked). Origins you trust go in `allow_origins`.
+- A crafted model or skill name can no longer reach files outside its folder.
+- Keys, webhooks and the audit log are written readable by the owner only; the audit log is rotated at 5 MB.
+### Fixed
+- Ollama API: `/api/generate` accepts bare names (`mistral:7b`) and loads or unloads on an empty prompt; `keep_alive`, `think` levels, `done_reason`, Modelfile parsing and token counts follow Ollama.
+- OpenAI API: `usage`, `stop`, `max_completion_tokens`, penalties, `reasoning_effort`, `tool_choice` and `stream_options` are honoured; streams end with a single final chunk.
+- A JSON schema is now enforced, also with templates that close the reasoning block in the prompt.
+- A busy model is no longer unloaded in the middle of an answer; a crashed llama-server is reported.
+- MCP: sessions, reconnection after a server dies, and no blocking while a tool runs.
+- Removing a model keeps weights shared with another model.
+- On phones the sidebar can be opened from every page and closes after a choice; the Auto-save switch in Settings is visible again.
+- Text that was Italian in the English interface is English, and the Italian translation covers Tools, advanced settings, MCP, CrewAI and the model catalog.
+### Changed
+- Sampling defaults stored in a GGUF file are used when you do not set your own.
+- The page is compressed and cached. Go dependencies updated.
+
+## [0.4.10] — 2026-12-16
+### Added
+- Use a Vortelio server from another computer on the LAN (`vortelio serve --remote`, see `docs/lan.md`).
+- The launcher verifies downloaded binaries against `SHA256SUMS.txt`.
+
 ## [0.4.9] — 2026-11-30
 ### Added
 - **Task list for mixed workloads**: a button in the chat top bar shows what is running right now — chat, Whisper transcription, speech, images, video — with the model, its state and how long it has been going. When a job holds the GPU (e.g. Whisper transcribing a long file), a chat that needs it shows **"Waiting for GPU memory — Transcribing · Whisper …"** in the list and under the reply, instead of a silent "Loading the model…". New endpoint `GET /api/activity`.

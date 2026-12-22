@@ -43,7 +43,7 @@ func truncToolResult(s string, limit int) string {
 	if len(s) <= max {
 		return s
 	}
-	return s[:max] + "\n…[risultato troncato]"
+	return s[:max] + "\n…[result truncated]"
 }
 
 // ── Provider catalog ──────────────────────────────────────────────────────────
@@ -423,7 +423,7 @@ func isRetryableKeyError(err error) bool {
 // token has been streamed to the user, to avoid duplicated output.
 func ChatWithToolsFailover(p Provider, keys []string, messages []Message, opts *ToolCallOptions, onToken func(string)) (string, error) {
 	if len(keys) == 0 {
-		return "", fmt.Errorf("nessuna API key configurata per %s", p.Name)
+		return "", fmt.Errorf("no API key saved for %s", p.Name)
 	}
 	var lastErr error
 	for _, k := range keys {
@@ -451,7 +451,7 @@ func ChatFailoverCtx(ctx context.Context, p Provider, keys []string, messages []
 // ChatFailover is like Chat but tries each key in order on key-related errors.
 func ChatFailover(p Provider, keys []string, messages []Message, onToken func(string)) (string, error) {
 	if len(keys) == 0 {
-		return "", fmt.Errorf("nessuna API key configurata per %s", p.Name)
+		return "", fmt.Errorf("no API key saved for %s", p.Name)
 	}
 	var lastErr error
 	for _, k := range keys {

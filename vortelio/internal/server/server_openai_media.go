@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -217,7 +218,16 @@ func handleOpenAIAudioSpeech(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.ResponseFormat == "pcm" { // raw samples, no header
+		if i := bytes.Index(data, []byte("data")); i > 0 && i+8 < len(data) {
+			data = data[i+8:]
+		}
+	}
+
 	mimeTypes := map[string]string{
+		"pcm":  "audio/pcm",
+		"opus": "audio/ogg",
+		"aac":  "audio/aac",
 		"wav":  "audio/wav",
 		"mp3":  "audio/mpeg",
 		"ogg":  "audio/ogg",
@@ -260,6 +270,9 @@ func handleOpenAIImageGenerations(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.N <= 0 {
 		req.N = 1
+	}
+	if req.N > 10 { // OpenAI's own limit
+		req.N = 10
 	}
 	if req.ResponseFormat == "" {
 		req.ResponseFormat = "url"

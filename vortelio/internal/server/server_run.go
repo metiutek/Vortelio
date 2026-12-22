@@ -57,14 +57,14 @@ func handleRunCode(w http.ResponseWriter, r *http.Request) {
 	case "python", "py", "python3":
 		py := rt.FindPython()
 		if py == "" {
-			jsonError(w, 400, "Python non trovato sul sistema")
+			jsonError(w, 400, "Python is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, py, write("snippet.py"))
 	case "javascript", "js", "node", "nodejs":
 		node := findExec("node", "node.exe")
 		if node == "" {
-			jsonError(w, 400, "Node.js non trovato sul sistema")
+			jsonError(w, 400, "Node.js is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, node, write("snippet.js"))
@@ -82,31 +82,31 @@ func handleRunCode(w http.ResponseWriter, r *http.Request) {
 		cmd = exec.CommandContext(ctx, "powershell", "-NoProfile", "-NonInteractive", "-Command", req.Code)
 	case "go", "golang":
 		if findExec("go", "go.exe") == "" {
-			jsonError(w, 400, "Go non trovato sul sistema")
+			jsonError(w, 400, "Go is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, "go", "run", write("snippet.go"))
 	case "ruby", "rb":
 		if findExec("ruby", "ruby.exe") == "" {
-			jsonError(w, 400, "Ruby non trovato sul sistema")
+			jsonError(w, 400, "Ruby is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, "ruby", write("snippet.rb"))
 	case "php":
 		if findExec("php", "php.exe") == "" {
-			jsonError(w, 400, "PHP non trovato sul sistema")
+			jsonError(w, 400, "PHP is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, "php", write("snippet.php"))
 	case "perl":
 		if findExec("perl", "perl.exe") == "" {
-			jsonError(w, 400, "Perl non trovato sul sistema")
+			jsonError(w, 400, "Perl is not installed on this computer")
 			return
 		}
 		cmd = exec.CommandContext(ctx, "perl", write("snippet.pl"))
 	case "java":
 		if findExec("java", "java.exe") == "" {
-			jsonError(w, 400, "Java (JDK 11+) non trovato sul sistema")
+			jsonError(w, 400, "Java (JDK 11+) is not installed on this computer")
 			return
 		}
 		// Single-file source-code mode (java SomeFile.java), JDK 11+.
@@ -114,45 +114,46 @@ func handleRunCode(w http.ResponseWriter, r *http.Request) {
 	case "c":
 		gcc := findExec("gcc", "gcc.exe", "cc")
 		if gcc == "" {
-			jsonError(w, 400, "gcc non trovato sul sistema")
+			jsonError(w, 400, "gcc is not installed on this computer")
 			return
 		}
 		src := write("snippet.c")
 		out := filepath.Join(dir, "a_c.exe")
 		if b, err := rt.HideWindow(exec.CommandContext(ctx, gcc, src, "-o", out)).CombinedOutput(); err != nil {
-			respond(w, 200, map[string]interface{}{"ok": false, "output": "Compilazione fallita:\n" + string(b)})
+			respond(w, 200, map[string]interface{}{"ok": false, "output": "Compilation failed:\n" + string(b)})
 			return
 		}
 		cmd = exec.CommandContext(ctx, out)
 	case "cpp", "c++", "cc":
 		gpp := findExec("g++", "g++.exe", "clang++")
 		if gpp == "" {
-			jsonError(w, 400, "g++ non trovato sul sistema")
+			jsonError(w, 400, "g++ is not installed on this computer")
 			return
 		}
 		src := write("snippet.cpp")
 		out := filepath.Join(dir, "a_cpp.exe")
 		if b, err := rt.HideWindow(exec.CommandContext(ctx, gpp, src, "-o", out)).CombinedOutput(); err != nil {
-			respond(w, 200, map[string]interface{}{"ok": false, "output": "Compilazione fallita:\n" + string(b)})
+			respond(w, 200, map[string]interface{}{"ok": false, "output": "Compilation failed:\n" + string(b)})
 			return
 		}
 		cmd = exec.CommandContext(ctx, out)
 	default:
-		jsonError(w, 400, "Linguaggio non eseguibile: "+lang+" (supportati: python, javascript, typescript via node, bash, powershell, go, c, c++, java, ruby, php, perl)")
+		jsonError(w, 400, "This language cannot be run: "+lang+" (supported: python, javascript, typescript via node, bash, powershell, go, c, c++, java, ruby, php, perl)")
 		return
 	}
 
 	cmd.Dir = dir
 	cmd = rt.HideWindow(cmd)
+	cmd.WaitDelay = 2 * time.Second // a child may keep the output open past the timeout
 	out, runErr := cmd.CombinedOutput()
 	output := string(out)
 	if len(output) > 100*1024 {
-		output = output[:100*1024] + "\n…[output troncato]"
+		output = output[:100*1024] + "\n…[output truncated]"
 	}
 	resp := map[string]interface{}{"output": output, "ok": runErr == nil}
 	if ctx.Err() == context.DeadlineExceeded {
 		resp["ok"] = false
-		resp["output"] = output + "\n…[interrotto dopo 30s]"
+		resp["output"] = output + "\n…[stopped after 30s]"
 	} else if runErr != nil {
 		resp["error"] = runErr.Error()
 	}

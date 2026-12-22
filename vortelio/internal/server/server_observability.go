@@ -28,6 +28,8 @@ type AuditEntry struct {
 	RemoteIP  string `json:"remote_ip,omitempty"`
 }
 
+const auditMaxBytes = 5 << 20
+
 var (
 	auditMu      sync.Mutex
 	auditRingBuf = make([]AuditEntry, 0, 512)
@@ -58,7 +60,11 @@ func appendAudit(e AuditEntry) {
 	go func() {
 		auditFileMu.Lock()
 		defer auditFileMu.Unlock()
-		f, err := os.OpenFile(auditFilePath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+		// Keep the log bounded: the current file plus one older.
+		if st, err := os.Stat(auditFilePath()); err == nil && st.Size() > auditMaxBytes {
+			os.Rename(auditFilePath(), auditFilePath()+".1")
+		}
+		f, err := os.OpenFile(auditFilePath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
 		if err != nil {
 			return
 		}
@@ -108,7 +114,12 @@ func withObservability(h http.HandlerFunc) http.HandlerFunc {
 		}
 
 		// Prometheus counter
-		key := r.URL.Path + "|" + strconv.Itoa(status)
+		// (by route, not by URL: names in the path would add a counter each)
+		route := r.Pattern
+		if route == "" {
+			route = r.URL.Path
+		}
+		key := route + "|" + strconv.Itoa(status)
 		v, _ := mReqTotal.LoadOrStore(key, new(int64))
 		atomic.AddInt64(v.(*int64), 1)
 		atomic.AddInt64(&mReqDurSumMS, dur.Milliseconds())
@@ -144,6 +155,9 @@ func handleAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	auditMu.Lock()
 	n := len(auditRingBuf)
+	if limit < 0 {
+		limit = 0
+	}
 	if limit > n {
 		limit = n
 	}

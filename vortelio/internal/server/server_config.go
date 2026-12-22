@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 
 	"github.com/vortelio/vortelio/internal/config"
 )
@@ -54,18 +53,11 @@ func handleConfig(w http.ResponseWriter, r *http.Request) {
 			cfg.AllowOrigins = origins
 		}
 
-		// Persist to file
-		data, err := json.MarshalIndent(cfg, "", "  ")
-		if err != nil {
-			jsonError(w, 500, "marshal failed: "+err.Error())
-			return
-		}
-		os.MkdirAll(config.HomeDir(), 0755)
-		if err := os.WriteFile(config.HomeDir()+"/config.json", data, 0644); err != nil {
+		if err := config.Save(); err != nil {
 			jsonError(w, 500, "write config failed: "+err.Error())
 			return
 		}
-		respond(w, 200, map[string]interface{}{"status": "saved", "config": cfg})
+		respond(w, 200, map[string]interface{}{"status": "saved", "config": config.Get()})
 
 	default:
 		jsonError(w, 405, "use GET or POST")

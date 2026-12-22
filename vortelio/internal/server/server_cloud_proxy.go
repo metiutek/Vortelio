@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -14,7 +15,7 @@ import (
 // (e.g. "anthropic/claude-3-5-haiku-20241022") and forwarded — verbatim, tools
 // and streaming included — to that cloud provider's OpenAI-compatible endpoint
 // using the API key stored in Vortelio. Returns true if it handled the request.
-func proxyCloudChatCompletion(w http.ResponseWriter, modelID string, rawBody []byte) bool {
+func proxyCloudChatCompletion(ctx context.Context, w http.ResponseWriter, modelID string, rawBody []byte) bool {
 	slash := strings.Index(modelID, "/")
 	if slash <= 0 || slash >= len(modelID)-1 {
 		return false // not a "provider/model" id
@@ -41,24 +42,35 @@ func proxyCloudChatCompletion(w http.ResponseWriter, modelID string, rawBody []b
 	body["model"] = realModel
 	outBody, _ := json.Marshal(body)
 
-	preq, err := http.NewRequest(http.MethodPost, cloud.ChatCompletionsURL(p), bytes.NewReader(outBody))
-	if err != nil {
-		jsonError(w, 500, err.Error())
-		return true
-	}
-	preq.Header.Set("Content-Type", "application/json")
-	if keys[0] != "" {
-		preq.Header.Set("Authorization", "Bearer "+keys[0])
-	}
-	// Anthropic's OpenAI-compatible endpoint still wants an API version header.
-	if p.Format == cloud.FormatAnthropic {
-		preq.Header.Set("anthropic-version", "2023-06-01")
-	}
-
-	resp, err := http.DefaultClient.Do(preq)
-	if err != nil {
-		jsonError(w, 502, "cloud request failed: "+err.Error())
-		return true
+	// Several keys can be saved: when one is refused or out of quota, the next
+	// is tried, as in the app's own chats.
+	var resp *http.Response
+	for i, key := range keys {
+		preq, err := http.NewRequestWithContext(ctx, http.MethodPost, cloud.ChatCompletionsURL(p), bytes.NewReader(outBody))
+		if err != nil {
+			jsonError(w, 500, err.Error())
+			return true
+		}
+		preq.Header.Set("Content-Type", "application/json")
+		if key != "" {
+			preq.Header.Set("Authorization", "Bearer "+key)
+		}
+		// Anthropic's OpenAI-compatible endpoint still wants an API version header.
+		if p.Format == cloud.FormatAnthropic {
+			preq.Header.Set("anthropic-version", "2023-06-01")
+		}
+		if resp, err = http.DefaultClient.Do(preq); err != nil {
+			jsonError(w, 502, "cloud request failed: "+err.Error())
+			return true
+		}
+		switch resp.StatusCode {
+		case 401, 402, 403, 429:
+			if i < len(keys)-1 {
+				resp.Body.Close()
+				continue
+			}
+		}
+		break
 	}
 	defer resp.Body.Close()
 

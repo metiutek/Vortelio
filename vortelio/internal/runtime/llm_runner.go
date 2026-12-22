@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -48,7 +49,10 @@ type LLMRunner struct {
 	totalLayers int
 	ctxSize     int
 	nativeThink bool
-	log         *tailBuf
+	// The model file carries its author's sampling settings
+	// (general.sampling.*): llama-server applies them when we send none.
+	ownTemp, ownPenalty bool
+	log                 *tailBuf
 	// abort, when closed, stops a load in progress (another model was
 	// picked meanwhile).
 	abort chan struct{}
@@ -368,7 +372,7 @@ func (r *LLMRunner) ensureServer() error {
 					return loadError{reason: reason, fatal: isFatalLoadError(sb.String())}
 				}
 				return fmt.Errorf("llama-server exited during load")
-			case <-time.After(500 * time.Millisecond):
+			case <-time.After(100 * time.Millisecond):
 			}
 			resp, err := client.Get(r.apiURL + "/health")
 			if err != nil {
@@ -486,7 +490,10 @@ var (
 // offload, context size and whether the chat template has a thinking switch.
 func (r *LLMRunner) readServerInfo(log string) {
 	r.totalLayers, r.ctxSize = 0, 0
+	r.ownTemp, r.ownPenalty = false, false
 	if g, err := gguf.Read(r.model.LocalPath, 0); err == nil {
+		_, r.ownTemp = g.Metadata["general.sampling.temp"]
+		_, r.ownPenalty = g.Metadata["general.sampling.penalty_repeat"]
 		if n, ok := g.ArchInt("block_count"); ok {
 			r.totalLayers = int(n) + 1 // + output layer, as llama.cpp counts
 		}
@@ -732,7 +739,7 @@ func (r *LLMRunner) chatAPI(history []histEntry, userMsg string, opts *RunOption
 		}
 	}()
 	sc := bufio.NewScanner(resp.Body)
-	sc.Buffer(make([]byte, 64*1024), 64*1024)
+	sc.Buffer(make([]byte, 64*1024), 16<<20) // the last event repeats the prompt
 
 	for sc.Scan() {
 		line := sc.Text()
@@ -1243,6 +1250,7 @@ func (r *LLMRunner) StreamToWriterWithTools(opts *RunOptions, emit func(string),
 // LLMOptions holds per-request generation parameters forwarded to llama-server.
 type LLMOptions struct {
 	Temperature   float64
+	TemperatureOn bool // Temperature was given (0 = greedy, a valid choice)
 	TopP          float64
 	TopK          int
 	MaxTokens     int
@@ -1306,8 +1314,10 @@ func (r *LLMRunner) EmbedBatch(inputs []string) ([][]float64, error) {
 	}
 	payload := map[string]interface{}{"model": "local", "input": inp}
 	body, _ := json.Marshal(payload)
+	r.active.Add(1)
+	defer r.active.Add(-1)
 
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Minute} // large batches on a CPU
 	resp, err := client.Post(r.apiURL+"/v1/embeddings", "application/json", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("embedding request failed: %w", err)
@@ -1377,6 +1387,7 @@ type StreamOpts struct {
 	ThinkEmit     func(string)     // called with thinking tokens (separate from content)
 	ToolsEnabled  bool             // enable server-side builtin tool execution loop
 	ClientTools   json.RawMessage  // tool definitions from client forwarded to model as-is
+	ToolChoice    json.RawMessage  // OpenAI tool_choice for ClientTools (nil = "auto")
 	ToolCallEmit  func([]ToolCall) // when set: emit tool_calls to client instead of executing server-side
 	ToolProvider  ToolProvider     // when set (with ToolsEnabled): supplies tool defs + execution; defaults to builtins
 	Options       LLMOptions
@@ -1400,6 +1411,8 @@ type GenStats struct {
 	// ContextTokens is how much of the context window the conversation fills
 	// after the last round (cached + new prompt tokens + the answer).
 	ContextTokens int
+	// FinishReason is why the last round ended: "stop", "length", "tool_calls".
+	FinishReason string
 }
 
 // ContextSize is the context window of the running server (0 if unknown).
@@ -1431,7 +1444,6 @@ func applyModelfileTemplate(tmplSrc string, sopts StreamOpts) (string, error) {
 
 	if sopts.Messages != nil {
 		// Multi-turn: build from messages list
-		var sb strings.Builder
 		for _, m := range sopts.Messages {
 			role, _ := m["role"].(string)
 			content := ""
@@ -1447,7 +1459,10 @@ func applyModelfileTemplate(tmplSrc string, sopts StreamOpts) (string, error) {
 			if role == "user" {
 				data.Prompt = content
 			}
-			_ = sb
+		}
+		if sopts.Prompt != "" { // the new question, after the earlier turns
+			data.Messages = append(data.Messages, msgData{Role: "user", Content: sopts.Prompt})
+			data.Prompt = sopts.Prompt
 		}
 	} else {
 		data.Prompt = sopts.Prompt
@@ -1473,17 +1488,12 @@ func (r *LLMRunner) streamWithRawPrompt(prompt string, sopts StreamOpts, emit fu
 	if sopts.Options.MaxTokens > 0 {
 		maxTok = sopts.Options.MaxTokens
 	}
-	temp := 0.7
-	if sopts.Options.Temperature > 0 {
-		temp = sopts.Options.Temperature
-	}
-
 	payload := map[string]interface{}{
-		"prompt":      prompt,
-		"n_predict":   maxTok,
-		"temperature": temp,
-		"stream":      true,
+		"prompt":    prompt,
+		"n_predict": maxTok,
+		"stream":    true,
 	}
+	r.setTemperature(payload, sopts.Options)
 	if sopts.Options.TopP > 0 {
 		payload["top_p"] = sopts.Options.TopP
 	}
@@ -1501,12 +1511,28 @@ func (r *LLMRunner) streamWithRawPrompt(prompt string, sopts StreamOpts, emit fu
 	}
 
 	body, _ := json.Marshal(payload)
-	client := &http.Client{Timeout: 30 * time.Minute} // covers the whole stream: long CPU/reasoning answers exceed minutes
-	resp, err := client.Post(r.apiURL+"/completion", "application/json", bytes.NewReader(body))
+	ctx := sopts.Ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.apiURL+"/completion", bytes.NewReader(body))
 	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 30 * time.Minute} // covers the whole stream: long CPU/reasoning answers exceed minutes
+	resp, err := client.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		return fmt.Errorf("llama-server /completion failed: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("llama-server error %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
+	}
 
 	// ThinkSplitter
 	effectiveEmit := emit
@@ -1517,7 +1543,7 @@ func (r *LLMRunner) streamWithRawPrompt(prompt string, sopts StreamOpts, emit fu
 	}
 
 	sc := bufio.NewScanner(resp.Body)
-	sc.Buffer(make([]byte, 64*1024), 64*1024)
+	sc.Buffer(make([]byte, 64*1024), 16<<20) // the last event repeats the prompt
 	for sc.Scan() {
 		line := sc.Text()
 		if !strings.HasPrefix(line, "data: ") {
@@ -1525,14 +1551,23 @@ func (r *LLMRunner) streamWithRawPrompt(prompt string, sopts StreamOpts, emit fu
 		}
 		data := strings.TrimPrefix(line, "data: ")
 		var chunk struct {
-			Content string `json:"content"`
-			Stop    bool   `json:"stop"`
+			Content  string       `json:"content"`
+			Stop     bool         `json:"stop"`
+			StopType string       `json:"stop_type"`
+			Timings  *llamaTiming `json:"timings"`
 		}
 		if json.Unmarshal([]byte(data), &chunk) == nil {
 			if chunk.Content != "" {
 				effectiveEmit(chunk.Content)
 			}
 			if chunk.Stop {
+				if sopts.Stats != nil {
+					sopts.Stats.add(chunk.Timings)
+					sopts.Stats.FinishReason = "stop"
+					if chunk.StopType == "limit" {
+						sopts.Stats.FinishReason = "length"
+					}
+				}
 				break
 			}
 		}
@@ -1540,7 +1575,87 @@ func (r *LLMRunner) streamWithRawPrompt(prompt string, sopts StreamOpts, emit fu
 	if splitter != nil {
 		splitter.flush()
 	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	return sc.Err()
+}
+
+// llamaTiming is the "timings" object of a llama-server reply.
+type llamaTiming struct {
+	CacheN      int     `json:"cache_n"`
+	PromptN     int     `json:"prompt_n"`
+	PromptMS    float64 `json:"prompt_ms"`
+	PredictedN  int     `json:"predicted_n"`
+	PredictedMS float64 `json:"predicted_ms"`
+}
+
+func (s *GenStats) add(t *llamaTiming) {
+	if t == nil {
+		return
+	}
+	// The whole prompt, as Ollama and OpenAI count it: the part served from
+	// the cache is prompt too.
+	s.PromptTokens += t.CacheN + t.PromptN
+	s.PromptDuration += time.Duration(t.PromptMS * float64(time.Millisecond))
+	s.EvalTokens += t.PredictedN
+	s.EvalDuration += time.Duration(t.PredictedMS * float64(time.Millisecond))
+	s.ContextTokens = t.CacheN + t.PromptN + t.PredictedN
+}
+
+// setTemperature sends the requested temperature, else the model's own
+// setting (by sending none), else 0.7.
+func (r *LLMRunner) setTemperature(payload map[string]interface{}, o LLMOptions) {
+	switch {
+	case o.TemperatureOn || o.Temperature > 0:
+		payload["temperature"] = o.Temperature
+	case !r.ownTemp:
+		payload["temperature"] = 0.7
+	}
+}
+
+// withModelDefaults fills the options a request leaves out with the PARAMETER
+// values and stop tokens of the model's Modelfile.
+func withModelDefaults(o LLMOptions, m *hub.Model) LLMOptions {
+	num := func(key string, unset bool, set func(float64)) {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(m.ModelParameters[key]), 64); unset && err == nil {
+			set(v)
+		}
+	}
+	num("temperature", !o.TemperatureOn && o.Temperature == 0, func(v float64) { o.Temperature, o.TemperatureOn = v, true })
+	num("top_p", o.TopP == 0, func(v float64) { o.TopP = v })
+	num("top_k", o.TopK == 0, func(v float64) { o.TopK = int(v) })
+	num("min_p", o.MinP == 0, func(v float64) { o.MinP = v })
+	num("seed", o.Seed == 0, func(v float64) { o.Seed = int(v) })
+	num("num_predict", o.MaxTokens == 0, func(v float64) { o.MaxTokens = int(v) })
+	num("repeat_penalty", o.RepeatPenalty == 0, func(v float64) { o.RepeatPenalty = v })
+	num("repeat_last_n", o.RepeatLastN == 0, func(v float64) { o.RepeatLastN = int(v) })
+	num("presence_penalty", o.PresencePenalty == 0, func(v float64) { o.PresencePenalty = v })
+	num("frequency_penalty", o.FrequencyPenalty == 0, func(v float64) { o.FrequencyPenalty = v })
+	if _, ok := m.ModelParameters["stop"]; ok && len(o.Stop) == 0 {
+		o.Stop = m.StopTokens
+	}
+	return o
+}
+
+// responseFormat turns "json" or a JSON schema into llama-server's
+// response_format. The schema has to sit under json_schema.schema: a bare one
+// (what Ollama clients send) was accepted but never enforced.
+func responseFormat(format string) interface{} {
+	if format == "" {
+		return nil
+	}
+	if format == "json" {
+		return map[string]string{"type": "json_object"}
+	}
+	var schema map[string]interface{}
+	if json.Unmarshal([]byte(format), &schema) != nil {
+		return nil
+	}
+	if _, wrapped := schema["schema"].(map[string]interface{}); !wrapped {
+		schema = map[string]interface{}{"name": "response", "schema": schema}
+	}
+	return map[string]interface{}{"type": "json_schema", "json_schema": schema}
 }
 
 // thinkSplitter routes <think>...</think> tokens to ThinkEmit and the rest to emit.
@@ -1613,6 +1728,15 @@ func (ts *thinkSplitter) flush() {
 	ts.buf = ""
 }
 
+func hasSystem(msgs []map[string]interface{}) bool {
+	for _, m := range msgs {
+		if role, _ := m["role"].(string); role == "system" || role == "developer" {
+			return true
+		}
+	}
+	return false
+}
+
 // StreamWithOpts streams an LLM response using explicit per-request options.
 // Thread-safe: all request-specific data is passed as parameters, not stored on the runner.
 func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit ToolEventEmitter) error {
@@ -1623,6 +1747,7 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 	defer r.active.Add(-1)
 	task := StartTask("chat", ModelLabel(r.model))
 	defer task.End()
+	sopts.Options = withModelDefaults(sopts.Options, r.model)
 
 	modelExt := strings.ToLower(filepath.Ext(r.model.LocalPath))
 	modelFmt := strings.ToLower(r.model.Format)
@@ -1633,6 +1758,9 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 
 	// Apply Modelfile TEMPLATE if model has one and raw mode is off
 	if !sopts.Raw && r.model.Template != "" {
+		if sopts.System == "" && !hasSystem(sopts.Messages) {
+			sopts.System = r.model.SystemOverride
+		}
 		formatted, err := applyModelfileTemplate(r.model.Template, sopts)
 		if err == nil && formatted != "" {
 			// Send as raw prompt — template already handles all formatting
@@ -1654,7 +1782,11 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 			}
 		}
 	} else if sopts.Messages != nil && sopts.Prompt == "" {
-		// A complete conversation (Ollama/OpenAI clients, vortelio code).
+		// A complete conversation (Ollama/OpenAI clients, vortelio code). The
+		// model's own system prompt applies when the client sends none.
+		if r.model.SystemOverride != "" && !hasSystem(sopts.Messages) {
+			messages = append(messages, map[string]string{"role": "system", "content": r.model.SystemOverride})
+		}
 		for _, m := range sopts.Messages {
 			messages = append(messages, m)
 		}
@@ -1701,17 +1833,9 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 		messages = append(messages, map[string]interface{}{"role": "user", "content": userContent})
 	}
 
-	temp := 0.7
-	if sopts.Options.Temperature > 0 {
-		temp = sopts.Options.Temperature
-	}
 	maxTok := 0 // 0 = no cap (see streamWithRawPrompt)
 	if sopts.Options.MaxTokens > 0 {
 		maxTok = sopts.Options.MaxTokens
-	}
-	repPen := 1.1
-	if sopts.Options.RepeatPenalty > 0 {
-		repPen = sopts.Options.RepeatPenalty
 	}
 
 	// Decide whether to route thinking tokens separately
@@ -1738,11 +1862,15 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 		// keep calling tools forever and return an empty response.
 		lastRound := round == maxToolRounds-1
 		payload := map[string]interface{}{
-			"model":          "local",
-			"messages":       messages,
-			"temperature":    temp,
-			"repeat_penalty": repPen,
-			"stream":         true,
+			"model":    "local",
+			"messages": messages,
+			"stream":   true,
+		}
+		r.setTemperature(payload, sopts.Options)
+		if sopts.Options.RepeatPenalty > 0 {
+			payload["repeat_penalty"] = sopts.Options.RepeatPenalty
+		} else if !r.ownPenalty {
+			payload["repeat_penalty"] = 1.1
 		}
 		if r.nativeThink {
 			// Qwen3/3.5, GLM, DeepSeek, Gemma…: honour the Think toggle instead
@@ -1789,15 +1917,12 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 		if sopts.Options.NumThreads > 0 {
 			payload["n_threads"] = sopts.Options.NumThreads
 		}
-		if sopts.Format == "json" {
-			payload["response_format"] = map[string]string{"type": "json_object"}
-		} else if sopts.Format != "" {
-			var schema interface{}
-			if json.Unmarshal([]byte(sopts.Format), &schema) == nil {
-				payload["response_format"] = map[string]interface{}{
-					"type":        "json_schema",
-					"json_schema": schema,
-				}
+		if rf := responseFormat(sopts.Format); rf != nil {
+			payload["response_format"] = rf
+			if !sopts.Think {
+				// llama.cpp applies the schema only after the reasoning block:
+				// some templates close it in the prompt, so it would never start.
+				payload["reasoning_format"] = "none"
 			}
 		}
 		if len(sopts.ClientTools) > 0 {
@@ -1806,6 +1931,9 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 			if json.Unmarshal(sopts.ClientTools, &clientTools) == nil {
 				payload["tools"] = clientTools
 				payload["tool_choice"] = "auto"
+				if len(sopts.ToolChoice) > 0 {
+					payload["tool_choice"] = sopts.ToolChoice
+				}
 			}
 		} else if sopts.ToolsEnabled && !lastRound {
 			// Server-side tools via the request's provider (defaults to builtins).
@@ -1859,13 +1987,7 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 				break
 			}
 			var chunk struct {
-				Timings *struct {
-					CacheN      int     `json:"cache_n"`
-					PromptN     int     `json:"prompt_n"`
-					PromptMS    float64 `json:"prompt_ms"`
-					PredictedN  int     `json:"predicted_n"`
-					PredictedMS float64 `json:"predicted_ms"`
-				} `json:"timings"`
+				Timings *llamaTiming `json:"timings"`
 				Choices []struct {
 					Delta struct {
 						Content string `json:"content"`
@@ -1890,13 +2012,8 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 			if err := json.Unmarshal([]byte(data), &chunk); err != nil {
 				continue
 			}
-			if chunk.Timings != nil && sopts.Stats != nil {
-				t := chunk.Timings
-				sopts.Stats.PromptTokens += t.PromptN
-				sopts.Stats.PromptDuration += time.Duration(t.PromptMS * float64(time.Millisecond))
-				sopts.Stats.EvalTokens += t.PredictedN
-				sopts.Stats.EvalDuration += time.Duration(t.PredictedMS * float64(time.Millisecond))
-				sopts.Stats.ContextTokens = t.CacheN + t.PromptN + t.PredictedN
+			if sopts.Stats != nil {
+				sopts.Stats.add(chunk.Timings)
 			}
 			if len(chunk.Choices) == 0 {
 				continue
@@ -1934,12 +2051,26 @@ func (r *LLMRunner) StreamWithOpts(sopts StreamOpts, emit func(string), toolEmit
 				finishReason = *choice.FinishReason
 			}
 		}
+		scanErr := sc.Err()
 		resp.Body.Close()
 		if splitter != nil {
 			splitter.flush()
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if finishReason == "" {
+			// The stream ended without a final event: llama-server crashed or
+			// was stopped. Say so instead of passing off half an answer.
+			if scanErr != nil {
+				return fmt.Errorf("the model stopped while answering: %w", scanErr)
+			}
+			if !r.Alive() {
+				return fmt.Errorf("the model stopped while answering")
+			}
+		}
+		if sopts.Stats != nil {
+			sopts.Stats.FinishReason = finishReason
 		}
 
 		for i := 0; i < len(toolCallMap); i++ {

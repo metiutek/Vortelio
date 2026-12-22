@@ -44,7 +44,7 @@ func ragCollectionPath(coll string) string {
 		coll = "default"
 	}
 	safe := strings.ReplaceAll(coll, "/", "_")
-	safe = strings.ReplaceAll(safe, "\\", "_")
+	safe = strings.NewReplacer("\\", "_", ":", "_").Replace(safe)
 	return filepath.Join(ragDir(), safe+".json")
 }
 
@@ -86,7 +86,7 @@ func handleRAGIngest(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 400, "model and documents required")
 		return
 	}
-	if req.ChunkSize == 0 {
+	if req.ChunkSize <= 0 {
 		req.ChunkSize = 800
 	}
 
@@ -160,7 +160,7 @@ func handleRAGQuery(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 400, "model and query required")
 		return
 	}
-	if req.TopK == 0 {
+	if req.TopK <= 0 {
 		req.TopK = 5
 	}
 

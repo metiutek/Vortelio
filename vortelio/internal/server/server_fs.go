@@ -1,6 +1,7 @@
 package server
 
 import (
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -76,20 +77,20 @@ func fsRoots() []fsEntry {
 	}
 	home, _ := os.UserHomeDir()
 	if home != "" {
-		add("🏠 Home", home)
-		add("🖥 Desktop", filepath.Join(home, "Desktop"))
-		add("⬇ Downloads", filepath.Join(home, "Downloads"))
-		add("📄 Documents", filepath.Join(home, "Documents"))
-		add("🖼 Pictures", filepath.Join(home, "Pictures"))
-		add("🎵 Music", filepath.Join(home, "Music"))
-		add("🎬 Videos", filepath.Join(home, "Videos"))
-		add("☁ OneDrive", filepath.Join(home, "OneDrive"))
+		add("Home", home)
+		add("Desktop", filepath.Join(home, "Desktop"))
+		add("Downloads", filepath.Join(home, "Downloads"))
+		add("Documents", filepath.Join(home, "Documents"))
+		add("Pictures", filepath.Join(home, "Pictures"))
+		add("Music", filepath.Join(home, "Music"))
+		add("Videos", filepath.Join(home, "Videos"))
+		add("OneDrive", filepath.Join(home, "OneDrive"))
 	}
 	if runtime.GOOS == "windows" {
 		for c := 'C'; c <= 'Z'; c++ {
 			d := string(c) + ":\\"
 			if _, err := os.Stat(d); err == nil {
-				out = append(out, fsEntry{Name: "💽 " + string(c) + ":", Path: d, Dir: true})
+				out = append(out, fsEntry{Name: "" + string(c) + ":", Path: d, Dir: true})
 			}
 		}
 	} else {
@@ -114,12 +115,18 @@ func handleFsRead(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 400, "path is a directory")
 		return
 	}
-	data, err := os.ReadFile(path)
+	const maxLen = 200 * 1024
+	f, err := os.Open(path)
 	if err != nil {
 		jsonError(w, 500, err.Error())
 		return
 	}
-	const maxLen = 200 * 1024
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxLen+1)) // never a whole model file
+	if err != nil {
+		jsonError(w, 500, err.Error())
+		return
+	}
 	truncated := false
 	if len(data) > maxLen {
 		data = data[:maxLen]

@@ -845,7 +845,7 @@ func RunForeground(id string) error {
 		return fmt.Errorf("unknown agent: %s", id)
 	}
 	if !isBinInstalled(entry) {
-		return fmt.Errorf("agent %q non installato", entry.Name)
+		return fmt.Errorf("agent %q is not installed", entry.Name)
 	}
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {

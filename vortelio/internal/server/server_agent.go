@@ -137,15 +137,12 @@ func handleAgentProxy(w http.ResponseWriter, r *http.Request) {
 			w.Header()[k] = v
 		}
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && (strings.Contains(origin, "localhost") || strings.Contains(origin, "127.0.0.1")) {
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-	}
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(resp.StatusCode)
 
 	flusher, canFlush := w.(http.Flusher)
-	buf := make([]byte, 1)
+	buf := make([]byte, 8192)
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
@@ -432,13 +429,10 @@ func handleCrewRun(w http.ResponseWriter, r *http.Request, name string) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
-	if origin := r.Header.Get("Origin"); origin != "" {
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-	}
 	w.WriteHeader(resp.StatusCode)
 
 	flusher, canFlush := w.(http.Flusher)
-	buf := make([]byte, 1)
+	buf := make([]byte, 8192)
 	for {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
@@ -493,9 +487,6 @@ func handleCrewStudioProxy(w http.ResponseWriter, r *http.Request) {
 
 	for k, v := range resp.Header {
 		w.Header()[k] = v
-	}
-	if origin := r.Header.Get("Origin"); origin != "" {
-		w.Header().Set("Access-Control-Allow-Origin", origin)
 	}
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(resp.StatusCode)

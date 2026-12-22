@@ -12,16 +12,21 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os/exec"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
-const protocolVersion = "2024-11-05"
+const protocolVersion = "2025-06-18"
+
+// errServerGone means the connection is lost and has to be made again.
+var errServerGone = errors.New("the MCP server is not running")
 
 // Tool describes a tool exposed by an MCP server.
 type Tool struct {
@@ -75,6 +80,7 @@ type stdioTransport struct {
 	pmu     sync.Mutex
 	nextID  int64
 	closed  atomic.Bool
+	done    chan struct{} // closed when the server's output ends
 }
 
 func newStdioTransport(command string, args, env []string) (*stdioTransport, error) {
@@ -94,12 +100,19 @@ func newStdioTransport(command string, args, env []string) (*stdioTransport, err
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("failed to start MCP server %q: %w", command, err)
 	}
-	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan rpcResponse{}}
+	t := &stdioTransport{cmd: cmd, stdin: stdin, pending: map[string]chan rpcResponse{}, done: make(chan struct{})}
 	go t.readLoop(stdout)
 	return t, nil
 }
 
 func (t *stdioTransport) readLoop(stdout io.Reader) {
+	defer func() {
+		// The server exited (or broke the protocol): wake up the waiting calls.
+		close(t.done)
+		t.closed.Store(true)
+		_ = t.cmd.Process.Kill()
+		_ = t.cmd.Wait()
+	}()
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 1024*1024), 8*1024*1024)
 	for sc.Scan() {
@@ -126,7 +139,7 @@ func (t *stdioTransport) readLoop(stdout io.Reader) {
 
 func (t *stdioTransport) call(ctx context.Context, method string, params interface{}) (json.RawMessage, error) {
 	if t.closed.Load() {
-		return nil, fmt.Errorf("mcp transport closed")
+		return nil, errServerGone
 	}
 	id := fmt.Sprintf("%d", atomic.AddInt64(&t.nextID, 1))
 	ch := make(chan rpcResponse, 1)
@@ -136,7 +149,7 @@ func (t *stdioTransport) call(ctx context.Context, method string, params interfa
 
 	req := rpcRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params}
 	if err := t.write(req); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w (%v)", errServerGone, err)
 	}
 	select {
 	case <-ctx.Done():
@@ -144,6 +157,8 @@ func (t *stdioTransport) call(ctx context.Context, method string, params interfa
 		delete(t.pending, id)
 		t.pmu.Unlock()
 		return nil, ctx.Err()
+	case <-t.done:
+		return nil, errServerGone
 	case resp := <-ch:
 		if resp.Error != nil {
 			return nil, resp.Error
@@ -183,6 +198,24 @@ type httpTransport struct {
 	url    string
 	client *http.Client
 	nextID int64
+
+	mu      sync.Mutex
+	session string // Mcp-Session-Id given by the server at initialize
+	version string // protocol version agreed at initialize
+}
+
+// headers adds what a streamable-HTTP server expects on every request.
+func (t *httpTransport) headers(req *http.Request) {
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.session != "" {
+		req.Header.Set("Mcp-Session-Id", t.session)
+	}
+	if t.version != "" {
+		req.Header.Set("MCP-Protocol-Version", t.version)
+	}
 }
 
 func newHTTPTransport(url string) *httpTransport {
@@ -196,16 +229,31 @@ func (t *httpTransport) call(ctx context.Context, method string, params interfac
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
+	t.headers(req)
 	resp, err := t.client.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8*1024*1024))
-	// Streamable HTTP may wrap the JSON in SSE "data:" lines.
-	raw = extractJSON(raw)
+	if s := resp.Header.Get("Mcp-Session-Id"); s != "" {
+		t.mu.Lock()
+		t.session = s
+		t.mu.Unlock()
+	}
+	if resp.StatusCode == http.StatusNotFound && req.Header.Get("Mcp-Session-Id") != "" {
+		return nil, errServerGone // session expired
+	}
+	if resp.StatusCode >= 400 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 500))
+		return nil, fmt.Errorf("MCP server: %s %s", resp.Status, bytes.TrimSpace(msg))
+	}
+	body8 := io.LimitReader(resp.Body, 8*1024*1024)
+	var raw []byte
+	if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		raw = sseReply(body8, fmt.Sprint(id))
+	} else {
+		raw, _ = io.ReadAll(body8)
+	}
 	var rr rpcResponse
 	if err := json.Unmarshal(raw, &rr); err != nil {
 		return nil, fmt.Errorf("invalid MCP response: %w", err)
@@ -222,7 +270,7 @@ func (t *httpTransport) notify(method string, params interface{}) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	t.headers(req)
 	resp, err := t.client.Do(req)
 	if err != nil {
 		return err
@@ -233,29 +281,22 @@ func (t *httpTransport) notify(method string, params interface{}) error {
 
 func (t *httpTransport) close() error { return nil }
 
-// extractJSON pulls a JSON-RPC object out of a possibly SSE-framed response body.
-func extractJSON(raw []byte) []byte {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) > 0 && raw[0] == '{' {
-		return raw
-	}
-	// Look for the last "data: {...}" line (SSE framing).
-	sc := bufio.NewScanner(bytes.NewReader(raw))
-	sc.Buffer(make([]byte, 1024*1024), 8*1024*1024)
-	var last []byte
+// sseReply returns the answer to request id from an SSE stream. It stops there:
+// servers may keep the stream open, and send notifications before the answer.
+func sseReply(r io.Reader, id string) []byte {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64*1024), 8*1024*1024)
 	for sc.Scan() {
-		line := bytes.TrimSpace(sc.Bytes())
-		if bytes.HasPrefix(line, []byte("data:")) {
-			candidate := bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:")))
-			if len(candidate) > 0 && candidate[0] == '{' {
-				last = append([]byte{}, candidate...)
-			}
+		data, ok := bytes.CutPrefix(sc.Bytes(), []byte("data:"))
+		if !ok {
+			continue
+		}
+		var m rpcResponse
+		if json.Unmarshal(data, &m) == nil && string(bytes.Trim(m.ID, `"`)) == id {
+			return append([]byte(nil), data...)
 		}
 	}
-	if last != nil {
-		return last
-	}
-	return raw
+	return nil
 }
 
 // ── client API ───────────────────────────────────────────────────────────────
@@ -287,13 +328,22 @@ func DialHTTP(url string) (*Client, error) {
 func (c *Client) initialize() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err := c.tr.call(ctx, "initialize", map[string]interface{}{
+	res, err := c.tr.call(ctx, "initialize", map[string]interface{}{
 		"protocolVersion": protocolVersion,
 		"capabilities":    map[string]interface{}{},
 		"clientInfo":      map[string]string{"name": "vortelio", "version": "1.0"},
 	})
 	if err != nil {
 		return err
+	}
+	if h, ok := c.tr.(*httpTransport); ok {
+		var out struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		json.Unmarshal(res, &out)
+		h.mu.Lock()
+		h.version = out.ProtocolVersion
+		h.mu.Unlock()
 	}
 	return c.tr.notify("notifications/initialized", map[string]interface{}{})
 }

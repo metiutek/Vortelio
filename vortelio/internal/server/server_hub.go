@@ -72,7 +72,7 @@ func handleModelByName(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(w, 200, ModelWithSize{Model: m, SizeHuman: m.SizeHuman()})
 	case http.MethodDelete:
-		if err := store.Remove(ref); err != nil {
+		if err := removeModel(store, ref); err != nil {
 			jsonError(w, 500, err.Error())
 			return
 		}
@@ -95,6 +95,15 @@ func handleModelByName(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// removeModel stops a model that is loaded and deletes it: Windows refuses to
+// delete a file llama-server still has open.
+func removeModel(store *hub.ModelStore, ref *hub.ModelRef) error {
+	if m, err := store.Resolve(ref); err == nil {
+		runtime.GlobalModelManager.Unload(m)
+	}
+	return store.Remove(ref)
+}
+
 func handleModelRemove(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		jsonError(w, 405, "POST only")
@@ -113,7 +122,7 @@ func handleModelRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	store := hub.NewModelStore()
-	if err := store.Remove(ref); err != nil {
+	if err := removeModel(store, ref); err != nil {
 		jsonError(w, 500, err.Error())
 		return
 	}
